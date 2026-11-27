@@ -190,7 +190,7 @@ local function placeSocketButton(row, socketFrame, canSocket)
 			b:SetLabel(isArmed and "Confirm" or replacing and "Replace" or "Socket")
 			b:SetKind(replacing and "danger" or "primary")
 			b.tooltipText = isArmed and "Click again to replace the socketed glyph. It's destroyed."
-				or replacing and "Socket this glyph from your bags in place of the one there now, which is destroyed. Asks you to click again."
+				or replacing and "Replace the socketed glyph with this one from your bags. The old glyph is destroyed."
 				or "Socket this glyph from your bags. It's used up."
 			local scale = socketFrame:GetEffectiveScale() / UIParent:GetEffectiveScale()
 			local _, y = socketFrame:GetCenter()

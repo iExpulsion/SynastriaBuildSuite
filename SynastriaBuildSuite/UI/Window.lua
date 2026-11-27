@@ -189,7 +189,7 @@ local function renderSidebar()
 			onClick = function() Window.Select(SHARED) end,
 			tooltip = function(tt)
 				tt:AddLine("Shared Perks", 1, 1, 1)
-				tt:AddLine("Misc perks belong to each spec, so they're kept in one list that every build applies along with its own perks. Apply them here to fill in a spec on their own.", 0.8, 0.8, 0.8, true)
+				tt:AddLine("Misc perks, kept in one list that every build applies. Apply them here on their own.", 0.8, 0.8, 0.8, true)
 			end,
 		})
 	end
@@ -206,7 +206,7 @@ local function renderSidebar()
 			end,
 			tooltip = function(tt)
 				tt:AddLine("Your Specs", 1, 1, 1)
-				tt:AddLine("Builds linked to this character's talent specs, in spec order. Apply a build, or pick a spec in its Linked to menu, to add it here.", 0.8, 0.8, 0.8, true)
+				tt:AddLine("Builds linked to this character's specs. Apply a build or pick its Linked To spec to add it.", 0.8, 0.8, 0.8, true)
 			end,
 		})
 		for _, row in ipairs(specs) do
@@ -239,7 +239,7 @@ local function renderSidebar()
 			status = S.Hex(C.muted, saved),
 			tooltip = function(tt)
 				tt:AddLine("Saved Builds", 1, 1, 1)
-				tt:AddLine("Builds not linked to a spec on this character: templates, shared builds and other classes'. Applying one links it to your active spec.", 0.8, 0.8, 0.8, true)
+				tt:AddLine("Builds not linked to a spec on this character. Applying one links it to your active spec.", 0.8, 0.8, 0.8, true)
 			end,
 		})
 	end
@@ -256,7 +256,7 @@ local function renderSidebar()
 			end,
 			tooltip = not group.fits and function(tt)
 				tt:AddLine(Window.ClassText(group.classes), 1, 1, 1)
-				tt:AddLine("Not your classes. You can view and share these builds; only the parts for your classes apply.", 0.8, 0.8, 0.8, true)
+				tt:AddLine("Not your classes. You can view and share these builds.", 0.8, 0.8, 0.8, true)
 			end or nil,
 		})
 		for _, build in ipairs(group.builds) do
@@ -384,7 +384,7 @@ local function renderSpecLink(build)
 	local options = { { value = 0, text = "Not Linked", tooltip = "Don't tie this build to a spec on this character." } }
 	for g = 1, count do
 		local other = SBS:Links()[g]
-		local tip = other and other ~= build.name and ("Linked to " .. other .. " now; picking it moves that link here.") or nil
+		local tip = other and other ~= build.name and ("Linked to " .. other .. " now; picking it moves the link here.") or nil
 		options[#options + 1] = { value = g, text = SBS:SpecName(g) .. (g == SBS:ActiveGroup() and " (Active)" or ""), tooltip = tip }
 	end
 	frame.specLink:SetOptions(options)
@@ -397,8 +397,8 @@ local function renderSpecLink(build)
 	local target = Window.SpecToSwitch(build)
 	frame.apply.target = target
 	frame.apply:SetLabel(target and ("Switch to Spec %d"):format(target) or build.sharedOnly and "Apply Perks" or "Apply Build")
-	frame.apply.tooltipText = target and "Activate this build's spec. It takes a few seconds and can't be done in combat."
-		or build.sharedOnly and "Turn your active spec's Misc perks on or off to match Shared Perks. Other perks aren't touched."
+	frame.apply.tooltipText = target and "Activate this build's spec. Not in combat."
+		or build.sharedOnly and "Match your active spec's Misc perks to Shared Perks. Other perks stay."
 		or "Review what would change on your character, then apply it."
 	setShown(frame.specActive, count > 1 and #groups > 0 and target == nil)
 end
@@ -416,7 +416,7 @@ local function renderBuild(build)
 	-- GetStringWidth is limited by the current width, so open it up before measuring; then cap the classes so they
 	-- can never push Spec Name and Linked to off the header
 	frame.classes:SetWidth(1000)
-	frame.classes:SetText(shared and S.Hex(C.muted, "Misc perks every build applies, in every spec. Not included in exports.")
+	frame.classes:SetText(shared and S.Hex(C.muted, "Misc perks every build applies. Not included in exports.")
 		or Window.ClassText(build.classes))
 	local width = frame.classes:GetStringWidth() + 4
 	frame.classes:SetWidth(shared and width or math.min(width, CLASSES_W))
@@ -624,11 +624,11 @@ local function createSidebar(f, edge)
 	S.Rule(footer, "TOP")
 	local half = (SIDEBAR_W - 2 * PAD - GAP) / 2
 	local new = S.Button(footer, "New Build", "secondary", half, newBuild,
-		"Make a build from any part of your character, a blank one for any class, or one for every spec.")
+		"Make a build from your character, a blank one for any class, or one for every spec.")
 	new:SetPoint("LEFT", PAD, 0)
 	f.newBuild = new
 	local import = S.Button(footer, "Import", "secondary", half, importBuild,
-		"Paste a Synastria Build Suite, SynastriaBuildManager, SynastriaPerkManager or affix order string.")
+		"Paste a Build Suite, SBM, SPM or affix order string someone shared.")
 	import:SetPoint("LEFT", new, "RIGHT", GAP, 0)
 end
 
@@ -717,7 +717,7 @@ local function createBuildHeader(main)
 		Window.Render()
 	end)
 	f.specLink:SetPoint("RIGHT", row2, "RIGHT", 0, 0)
-	f.specLink.tooltipText = "The talent spec on this character this build is for. Applying a build links it to the active spec."
+	f.specLink.tooltipText = "The spec on this character this build is for."
 	f.specLinkLabel = S.Text(main, "small", C.muted)
 	f.specLinkLabel:SetPoint("RIGHT", f.specLink, "LEFT", -GAP, 0)
 	f.specLinkLabel:SetText("Linked to")
@@ -738,7 +738,7 @@ local function createBuildHeader(main)
 		local dup = SBS:Duplicate(selectedBuild())
 		state.collapsed[table.concat(dup.classes or {}, "/")] = false
 		Window.Select(dup.name)
-	end, "Make a copy of this build to try changes on. The copy isn't linked to a spec.")
+	end, "Copy this build to try changes on. The copy isn't linked to a spec.")
 	f.duplicate:SetPoint("RIGHT", f.export, "LEFT", -GAP, 0)
 	f.delete = S.Button(main, "Delete", "danger", 70, function() SBS:Delete(selectedBuild()) end)
 	f.delete:SetPoint("RIGHT", f.duplicate, "LEFT", -GAP, 0)
@@ -838,7 +838,7 @@ local function createEmpty(f, edge)
 	body:SetPoint("TOP", title, "BOTTOM", 0, -10)
 	body:SetWidth(360)
 	body:SetJustifyH("CENTER")
-	body:SetText("Save every spec on this character as builds, make one from any part of your character or blank for any class, or import one someone shared with you.")
+	body:SetText("Save this character's specs as builds, make a new one, or import one someone shared.")
 	f.emptySaveSpecs = S.Button(empty, "Add Current Specs", "primary", 120, saveSpecs, SBS.Dialogs.SAVE_SPECS_TIP)
 	f.emptySaveSpecs:SetPoint("TOP", body, "BOTTOM", 0, -16)
 	local new = S.Button(empty, "New Build", "secondary", 110, newBuild)

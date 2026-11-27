@@ -32,7 +32,7 @@ Tabs.diff.perks = function(build)
 end
 
 Tabs.actions.perks = {
-	{ label = "Use Current Perks", tooltip = "Replace this list with the perks active on your character now: your Misc perks for Shared Perks, and for a build the ones its classes can use. Class perks for its classes you don't have stay.", usable = hasBuildClass, unusableTip = NOT_YOURS, run = function(build)
+	{ label = "Use Current Perks", tooltip = "Replace this list with your character's active perks. Class perks for classes you don't have stay.", usable = hasBuildClass, unusableTip = NOT_YOURS, run = function(build)
 		if build.sharedOnly then
 			local _, misc = SBS.Perks.Split(SBS.Perks.Capture())
 			SBS.db.shared.perks = {}
@@ -85,7 +85,7 @@ Tabs.diff.glyphs = function(build)
 end
 
 Tabs.actions.glyphs = {
-	{ label = "Use Current Glyphs", tooltip = "Replace this build's glyphs with the ones socketed in your active spec, for each of its classes you have.", usable = hasBuildClass, unusableTip = NOT_YOURS, run = function(build)
+	{ label = "Use Current Glyphs", tooltip = "Replace this build's glyphs with your active spec's, for each of its classes you have.", usable = hasBuildClass, unusableTip = NOT_YOURS, run = function(build)
 		SBS.Build.CopyCurrent(build, { glyphs = true })
 		SBS:Changed()
 	end },
@@ -112,7 +112,7 @@ Tabs.actions.gear = {
 		SBS:Changed()
 	end },
 	{ label = "Equip from Bags", tooltip = "Put on the highest-ranked item you're carrying for each slot.", run = function(build) SBS:EquipGear(build) end },
-	{ label = "Sync Loot Filter", tooltip = "Update the loot filter's SBS Gear rules with the missing gear of every build marked Hunt Gear. Your own rules aren't changed.", usable = function() return SBS.LootFilter.Available() end, unusableTip = "The loot filter isn't enabled by the server.", run = function()
+	{ label = "Sync Loot Filter", tooltip = "Update the loot filter's SBS Gear rules for every build marked Hunt Gear. Your own rules stay.", usable = function() return SBS.LootFilter.Available() end, unusableTip = "The loot filter isn't enabled by the server.", run = function()
 		SBS.LootFilter.SyncAndReport()
 		SBS:Changed()
 	end },
@@ -129,14 +129,14 @@ Tabs.actions.affixes = {
 		SBS.Build.CopyCurrent(build, { affixes = true })
 		SBS:Changed()
 	end },
-	{ label = "Test Affixes", tooltip = "Send only this build's affix order to your spec, then show your stats and how each one changes. Revert puts your old order back. Works near an innkeeper.", usable = function(build)
+	{ label = "Test Affixes", tooltip = "Send only this build's affix order and show how your stats change. Revert undoes it. Needs an innkeeper nearby.", usable = function(build)
 		return SBS.Window.IsComparing(build) and SBS.Affixes.Plan(build.affixes) ~= nil
-	end, unusableTip = "Nothing to send: your spec's order already matches, the build has none, or its spec isn't active.", run = function(build)
+	end, unusableTip = "Nothing to send, or this build's spec isn't active.", run = function(build)
 		SBS.Affixes.Apply(SBS.Affixes.Plan(build.affixes))
 		SBS.AffixEditor.state.view = "stats"
 		SBS.Window.Message(SBS.Style.Hex(SBS.Style.colors.muted, "Sending Affix Order..."))
 	end },
-	{ label = "Clear Order", tooltip = "Empty this build's affix order. Applying the build then leaves your spec's order alone.", run = function(build)
+	{ label = "Clear Order", tooltip = "Empty this build's affix order, so applying it leaves yours alone.", run = function(build)
 		build.affixes = {}
 		SBS:Changed()
 	end },

@@ -28,14 +28,14 @@ local function lines(plan)
 		add(("Applying links this build to %s"):format(SBS:SpecName(plan.group)),
 			linked and SBS.db.builds[linked] and S.Hex(C.warn, "Replaces " .. linked) or S.Hex(C.good, "New Link"), false, function(tt)
 				tt:AddLine("Spec Link", 1, 1, 1)
-				tt:AddLine("The build joins Your Specs for this spec. A build linked to it before loses that link.", 0.8, 0.8, 0.8, true)
+				tt:AddLine("Any build linked to this spec before loses its link.", 0.8, 0.8, 0.8, true)
 			end)
 	end
 	if target then
 		add(S.Hex(C.warn, ("This build is linked to %s; you're in %s."):format(SBS:SpecName(target), SBS:SpecName(plan.group))),
 			nil, false, function(tt)
 				tt:AddLine("Wrong spec?", 1, 1, 1)
-				tt:AddLine("Perks, talents and glyphs belong to the active spec. Switch Spec first, or apply here to link this spec too.", 0.8, 0.8, 0.8, true)
+				tt:AddLine("Changes go to the active spec. Switch specs first, or apply here to link this spec too.", 0.8, 0.8, 0.8, true)
 			end)
 	end
 
@@ -45,7 +45,7 @@ local function lines(plan)
 		if p.needsInnkeeper and not SBS.Perks.Writable() then
 			add(S.Hex(C.warn, "Turning perks on or off needs the Perk Manager open at an innkeeper."), nil, false, function(tt)
 				tt:AddLine("Away from an Innkeeper", 1, 1, 1)
-				tt:AddLine("Those changes are skipped. Options and chosen abilities still apply; apply again at an innkeeper for the rest.", 0.8, 0.8, 0.8, true)
+				tt:AddLine("Those changes are skipped; the rest still applies. Apply again at an innkeeper.", 0.8, 0.8, 0.8, true)
 			end)
 		end
 		for _, id in ipairs(p.activate) do add(SBS.Perks.Name(id), S.Hex(C.good, "Turn On")) end
@@ -65,7 +65,7 @@ local function lines(plan)
 			talentLines[#talentLines + 1] = { name, S.Hex(C.bad, S.Count(#entry.conflicts, "talent") .. " above the build: reset first"),
 				function(tt)
 					tt:AddLine("Talents can only be added", 1, 1, 1)
-					tt:AddLine("Your spec has more points in these talents than the build. Unlearn your talents at a class trainer and the addon reopens this review, ready to apply. Or use Use Current Talents on the Talents tab if your spec is the one to keep.", 0.8, 0.8, 0.8, true)
+					tt:AddLine("Your spec has more points here than the build. Unlearn talents at a class trainer (this review reopens), or keep your spec with Use Current Talents.", 0.8, 0.8, 0.8, true)
 				end }
 			for _, c in ipairs(entry.conflicts) do
 				talentLines[#talentLines + 1] = { S.Hex(C.muted, "    " .. (c.name or "Talent")),
@@ -88,7 +88,7 @@ local function lines(plan)
 		add("Affix Priority", nil, true)
 		add(S.Hex(C.muted, "The server only changes the affix order near an innkeeper."), nil, false, function(tt)
 			tt:AddLine("Near an Innkeeper", 1, 1, 1)
-			tt:AddLine("The Perk Manager doesn't need to be open. Away from an innkeeper the server keeps your order; apply again near one to set it.", 0.8, 0.8, 0.8, true)
+			tt:AddLine("The Perk Manager doesn't need to be open. Away from an innkeeper your order stays; apply again near one.", 0.8, 0.8, 0.8, true)
 		end)
 		for i = 1, math.max(#a.order, #a.current) do
 			local want, have = a.order[i], a.current[i]
@@ -133,7 +133,7 @@ function Review.Render()
 	if changes then sheet.confirm:Enable() else sheet.confirm:Disable() end
 	sheet.switch.target = SBS.Window.SpecToSwitch(current)
 	if sheet.switch.target then sheet.switch:Show() else sheet.switch:Hide() end
-	sheet.note:SetText(changes and "Gear Isn't Changed Here: Use Equip from Bags on the Gear Tab" or "Nothing to Apply")
+	sheet.note:SetText(changes and "Gear Isn't Changed Here: Use Equip from Bags" or "Nothing to Apply")
 end
 
 function Review.Open(build)

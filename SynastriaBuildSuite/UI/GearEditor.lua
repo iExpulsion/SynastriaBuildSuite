@@ -253,10 +253,10 @@ end
 -- Construction ----------------------------------------------------------------------------------------------
 
 -- The Hunt Gear toggle: the build's missing gear goes into the loot filter's SBS Gear rules (see LootFilter.lua).
-local HUNT_TIP = "Have Synastria's loot filter pick up this build's gear you don't own yet, ahead of your other rules. Only builds with this checked are hunted."
+local HUNT_TIP = "Have the loot filter pick up this build's gear you don't own yet, ahead of your other rules."
 local NO_FILTER_TIP = "The loot filter isn't enabled by the server."
 
-local EQUIP_TIP = "When a spec linked to this build becomes active, or you apply the build, put on its best gear from your bags. Waits for combat to end, and lists what isn't in your bags."
+local EQUIP_TIP = "Put on this build's best gear from your bags when you apply it or switch to its spec. Waits for combat to end."
 
 local function createToggle(parent, width, label, tip, onClick)
 	local row = CreateFrame("Button", nil, parent)
@@ -312,7 +312,7 @@ local function createDetail(width, height)
 	d.hint = S.Text(d, "small", C.muted)
 	d.hint:SetPoint("BOTTOMLEFT", PAD, PAD + CONTROL_H + GAP)
 	d.hint:SetWidth(width - 2 * PAD)
-	d.hint:SetText("Drop an item anywhere on this tab to add it to its slot. Rings, trinkets and one-hand weapons fill an empty slot of the pair first.")
+	d.hint:SetText("Drop an item anywhere on this tab to add it to its slot. Paired slots fill the empty one first.")
 	d.best = S.Button(d, "Make Best", "secondary", 90, function()
 		Gear.MakeBest(current, state.slot, state.rank)
 		state.rank = 1
@@ -367,7 +367,7 @@ function Editor.Create(parent, width, height)
 	panel.equipOnSpec = createEquipOnSpec(panel)
 	panel.equipOnSpec:SetPoint("TOPLEFT", 0, rowY - CONTROL_H - GAP)
 	panel.sources = S.Button(panel, "Sources", "secondary", 76, function() SBS.Sources.Open(current) end,
-		"List where to find this build's gear you don't own yet, grouped by zone.")
+		"Where to find this build's missing gear, by zone.")
 	panel.sources:SetPoint("TOPRIGHT", panel, "TOPLEFT", DOLL_W, rowY)
 
 	panel.detail = createDetail(width - DOLL_W - PAD, height)

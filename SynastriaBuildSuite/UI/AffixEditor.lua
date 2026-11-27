@@ -42,7 +42,7 @@ local function statLines(tt, id)
 	end
 	if #stats == 0 then tt:AddLine("No stats", 0.6, 0.6, 0.66) end
 	if any then
-		tt:AddLine("100% is the item's affix budget, set by its item level and slot: on the same item, a bigger share is more of that stat.", 0.6, 0.6, 0.66, true)
+		tt:AddLine("Each share is part of the item's affix budget: a bigger share is more of that stat.", 0.6, 0.6, 0.66, true)
 	end
 end
 
@@ -128,8 +128,8 @@ local function focusLine(tt, info, set)
 	if #parts > 0 then
 		tt:AddLine(" ")
 		tt:AddLine(("For your role: %s (%s)."):format(percent(Affixes.Score(info, set, weigh)), table.concat(parts, " + ")), 0.8, 0.8, 0.8, true)
-		tt:AddLine(weigh and "Weighted by what one budget buys of each stat (twice the Attack Power, half again the Stamina), so the total is the part of the item's budget your role's stats get."
-			or "Totals add up raw stat points, so they can pass 100%. Cheap stats like Attack Power and Stamina get bigger numbers per point of value.", 0.6, 0.6, 0.66, true)
+		tt:AddLine(weigh and "Weighted by what one budget buys of each stat, so totals compare across affixes."
+			or "Raw stat shares, so totals can pass 100%.", 0.6, 0.6, 0.66, true)
 	end
 end
 
@@ -246,7 +246,7 @@ local function renderStats()
 			end,
 			tooltip = function(tt)
 				tt:AddLine("Changes Since " .. Stats.baselineAt, 1, 1, 1)
-				tt:AddLine("Each stat shows how it changed since you last applied an affix order. Click to stop showing changes until the next one.", 0.8, 0.8, 0.8, true)
+				tt:AddLine("How each stat changed since your last affix order. Click to hide the changes.", 0.8, 0.8, 0.8, true)
 			end,
 		})
 	else
@@ -254,8 +254,8 @@ local function renderStats()
 	end
 	local canRevert = Stats.RevertPlan() ~= nil
 	enable(panel.revert, canRevert)
-	panel.revert.tooltipText = canRevert and "Put back the affix order you had before the last test or apply, in your spec and in this build. Sending it works near an innkeeper."
-		or "Nothing to revert: your order is the one you had before the last test, or you haven't tested one."
+	panel.revert.tooltipText = canRevert and "Put back your affix order from before the last test or apply, in your spec and this build. Needs an innkeeper nearby."
+		or "Nothing to revert."
 	local group
 	for _, row in ipairs(Stats.ROWS) do
 		local delta, amount = change(row)
@@ -303,7 +303,7 @@ local function renderFocus(build)
 		local mark = preset.name == suggested
 		presets[i] = { value = i, text = mark and (preset.name .. S.Hex(C.muted, " (Suggested)")) or preset.name,
 			tooltip = ("Replace this build's order with the game's %s order.%s"):format(preset.name,
-				mark and " It fits the role and type picked for this build." or "") }
+				mark and " It fits this build's role and type." or "") }
 	end
 	panel.preset:SetOptions(presets)
 	panel.preset:SetText("Load Preset")
@@ -382,7 +382,7 @@ function Editor.Create(parent, width, height)
 	panel.role = S.Dropdown(left, ORDER_W - 2 * PAD - GAP - kindW, function(key) setFocus("role", key) end)
 	panel.role:SetPoint("TOPLEFT", PAD, -rowY)
 	panel.role:SetOptions(focusOptions(Affixes.ROLES, "Any Role", "role"))
-	panel.role.tooltipText = "What this build does. With a role or type picked, the affix list puts the affixes giving the most of their stats first, and Load Preset marks the game's preset that fits."
+	panel.role.tooltipText = "What this build does. Sorts the affix list by its stats and marks the preset that fits."
 	panel.kind = S.Dropdown(left, kindW, function(key) setFocus("kind", key) end)
 	panel.kind:SetPoint("LEFT", panel.role, "RIGHT", GAP, 0)
 	panel.kind:SetOptions(focusOptions(Affixes.TYPES, "Any Type", "type"))
@@ -408,7 +408,7 @@ function Editor.Create(parent, width, height)
 	panel.listTab:SetPoint("TOPLEFT", PAD, -PAD)
 	panel.statsTab = S.Button(pick, "Your Stats", "secondary", statsTabW, function()
 		showView("stats")
-	end, "Your character's stats. After an affix order is tested or applied, each stat shows how it changed.")
+	end, "Your character's stats, with changes from the last affix order.")
 	panel.statsTab:SetPoint("LEFT", panel.listTab, "RIGHT", -1, 0)
 
 	-- the affix list: a stat filter, a search box and the Weighted box
@@ -417,7 +417,7 @@ function Editor.Create(parent, width, height)
 	panel.affixView = affixView
 	panel.stats = S.PickerButton(affixView, STATS_W, statsSpec)
 	panel.stats:SetPoint("TOPLEFT", PAD, -rowY)
-	panel.stats.tooltipText = "Show only affixes that give any of the stats you pick. With one stat picked, the affixes giving the most of it come first, with their share beside them."
+	panel.stats.tooltipText = "Show only affixes with the stats you pick. With one picked, those giving the most of it come first."
 	panel.search = S.Input(affixView, "SynastriaBuildSuiteAffixSearch", pickW - 2 * PAD - STATS_W - WEIGHT_W - 2 * GAP,
 		"Search Names or Stats", 40)
 	panel.search:SetPoint("LEFT", panel.stats, "RIGHT", GAP, 0)
@@ -441,7 +441,7 @@ function Editor.Create(parent, width, height)
 	weight:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine("Weighted", 1, 1, 1)
-		GameTooltip:AddLine("Count each stat by what one affix budget buys of it, so 2 Attack Power or 1.5 Stamina weigh the same as 1 Strength or 1 Crit. Off, role totals add raw stat points.", nil, nil, nil, true)
+		GameTooltip:AddLine("Weigh each stat by what one affix budget buys of it, so role totals compare fairly. Off, totals add raw shares.", nil, nil, nil, true)
 		GameTooltip:Show()
 	end)
 	weight:SetScript("OnLeave", function() GameTooltip:Hide() end)

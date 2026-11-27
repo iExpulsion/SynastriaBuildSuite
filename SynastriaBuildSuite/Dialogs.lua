@@ -180,7 +180,7 @@ local function create()
 	f.primary = S.Button(footer, "Import as New", "primary", 110, function()
 		local name = box.name:GetText():gsub("^%s+", ""):gsub("%s+$", "")
 		if box.onImport then box.onImport(box.edit:GetText(), chosen(), false, name ~= "" and name or nil) end
-	end, "Make a new build from the checked sections, under the name above.")
+	end, "Make a new build from the checked sections.")
 	f.primary:SetPoint("RIGHT")
 	f.secondary = S.Button(footer, "Into Build", "secondary", 110, function()
 		if box.onImport then box.onImport(box.edit:GetText(), chosen(), true) end
@@ -197,7 +197,7 @@ local function create()
 		local build, sections = box.build, chosen()
 		box:Hide()
 		SBS.Card.Open(build, sections)
-	end, "Show the checked sections on one card, ready to screenshot and post on Discord.")
+	end, "Show the checked sections on one card to screenshot.")
 	f.card:SetPoint("RIGHT", f.selectAll, "LEFT", -GAP, 0)
 	return f
 end
@@ -217,7 +217,7 @@ function Dialogs.ShowExport(build)
 	box = box or create()
 	box.build, box.onImport = build, nil
 	box.title:SetText("Export: " .. build.name)
-	box.sub:SetText("Select All, then Ctrl+C to copy. Uncheck what you'd rather not share.")
+	box.sub:SetText("Select All, then Ctrl+C to copy. Uncheck what you won't share.")
 	setMode("export")
 	local remembered = SBS.db.exportSections
 	local checked = {}
@@ -240,7 +240,7 @@ function Dialogs.ShowImport(onImport, targetName)
 	box = box or create()
 	box.build, box.onImport = nil, onImport
 	box.title:SetText("Import a Build")
-	box.sub:SetText("Paste a Synastria Build Suite, SBM, SPM or affix order string, then pick the sections to bring in.")
+	box.sub:SetText("Paste a Build Suite, SBM, SPM or affix order string, then pick the sections to bring in.")
 	setMode("import")
 	box.selectAll:Hide()
 	box.card:Hide()
@@ -274,10 +274,8 @@ local COPY = {
 	{ key = "glyphs", label = "Glyphs" }, { key = "gear", label = "Gear" }, { key = "affixes", label = "Affixes" },
 }
 local NEW_W, LABEL_W, PICK_W = 540, 56, 150
-Dialogs.SAVE_SPECS_TIP = "Save every spec on this character as a build linked to it, or refresh the ones already "
-	.. "linked. Other specs' perks fill in when you switch to them."
-local NOT_YOURS = "Not one of your classes, so there's nothing of it to copy. Perk values, ranks and category "
-	.. "limits will show your character's."
+Dialogs.SAVE_SPECS_TIP = "Save each spec on this character as a linked build, or refresh the linked ones."
+local NOT_YOURS = "Not one of your classes, so there's nothing to copy."
 
 local function sheetClasses()
 	return { sheet.first, sheet.second }

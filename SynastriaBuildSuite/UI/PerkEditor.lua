@@ -128,7 +128,7 @@ local function rowTooltip(id)
 		tt:AddLine(categoryName(perk.cat), 0.6, 0.6, 0.66)
 		local desc = Perks.Description(id, GetPerkAcquired(id) or 1)
 		if desc then tt:AddLine(desc, 1, 1, 1, true) end
-		tt:AddLine(Perks.IsShared(id) and "Check to add it to Shared Perks, which every build applies. Click the name for details and options."
+		tt:AddLine(Perks.IsShared(id) and "Check to add it to Shared Perks. Click the name for details and options."
 			or "Check to add it to the build. Click the name for details and options.", 0.6, 0.6, 0.66, true)
 	end
 end
@@ -191,7 +191,7 @@ local function setStatus(set)
 	return S.Hex(active and C.good or C.muted, ("%d / %d"):format(count, total))
 end
 
-local SET_NOTE = "Bonuses count the set's perks in this build, and perks you can't toggle that your character has."
+local SET_NOTE = "Counts the set's perks in this build, plus locked ones your character has."
 
 local function setTooltip(set)
 	return function(tt)
@@ -233,8 +233,8 @@ local function renderList(build, mask, look)
 				tooltip = function(tt)
 					tt:AddLine(categoryName(cat), 1, 1, 1)
 					tt:AddLine(cat == Perks.SHARED_CAT
-						and "Misc perks are kept in one Shared Perks list that every build applies, so each spec gets them. They aren't included in exports."
-						or "Perks in this build, and how many your character can have on at once.", 0.8, 0.8, 0.8, true)
+						and "Misc perks every build applies. Not included in exports."
+						or "Perks in this build, and how many can be on at once.", 0.8, 0.8, 0.8, true)
 				end })
 			for _, group in ipairs(groupBySet(perks)) do
 				local set = group.set
@@ -329,7 +329,7 @@ local function newOption(parent, width)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(self.label:GetText(), 1, 1, 1)
 		if self.tip and self.tip ~= "" then GameTooltip:AddLine(self.tip, 1, 0.82, 0, true) end
-		if self.group then GameTooltip:AddLine("Only one option in this group can be on; picking it turns the others off.", 0.6, 0.6, 0.66, true) end
+		if self.group then GameTooltip:AddLine("Only one option in this group can be on.", 0.6, 0.6, 0.66, true) end
 		GameTooltip:Show()
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -360,7 +360,7 @@ local function renderDetail(build, mask, look)
 		d.toggle:SetKind("secondary")
 		if locked then d.toggle:Disable() else d.toggle:Enable() end
 		d.toggle.tooltipText = locked and "This perk can't be turned on or off."
-			or shared and "Misc perks are kept in Shared Perks, which every build applies." or nil
+			or shared and "Misc perks go in Shared Perks, which every build applies." or nil
 		local onChar = GetPerkActive(id)
 		d.state:SetText(rowStatus(id, entry, look) or look.off and "" or (onChar and S.Hex(C.muted, "On for your character")
 			or S.Hex(C.muted, "Off for your character")))

@@ -27,7 +27,7 @@ function Sheet.Render()
 	local S, C, T = SBS.Style, SBS.Style.colors, SBS.Templates
 	local label = T.Label(state.section)
 	sheet.title:SetText(label .. " Templates")
-	sheet.sub:SetText(("Saved for every character. Load one into %s, or save its %s as a new one."):format(state.build.name, label:lower()))
+	sheet.sub:SetText(("Shared by every character. Load one into %s, or save its %s."):format(state.build.name, label:lower()))
 	sheet.stack:Layout()
 	local list, selected = sheet.list, state.selected and T.Get(state.section, state.selected)
 	if not selected then state.selected = nil end
@@ -59,7 +59,7 @@ function Sheet.Render()
 	enable(sheet.rename, selected ~= nil and name ~= "" and name ~= state.selected)
 	enable(sheet.delete, selected ~= nil)
 	sheet.save.tooltipText = T.CanSave(state.section, state.build)
-		and ("Save this build's %s under the name in the box, replacing a template of that name."):format(label:lower())
+		and ("Save this build's %s under the name in the box. Replaces a template of that name."):format(label:lower())
 		or ("This build has no %s to save."):format(label:lower())
 end
 
