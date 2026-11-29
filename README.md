@@ -68,7 +68,7 @@ blank.
   only its classes' part: a Hunter talent template loaded into a Hunter/Paladin build leaves the Paladin talents
   alone. Perk templates load into any build that can use every perk in them, and replace the general perks too.
   Gear and affix templates fit any build. After loading one, **Undo Load** at the top of the menu puts the tab back as it was.
-  **Manage Templates** renames and deletes them.
+  **Manage** renames and deletes them.
 
 ### Perks
 

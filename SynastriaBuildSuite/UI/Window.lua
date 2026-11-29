@@ -322,14 +322,17 @@ local function renderTemplates(build)
 			options[1] = { value = "undo", text = "Undo Load: " .. undo,
 				tooltip = ("Put this build's %s back as they were before loading %s."):format(label:lower(), undo) }
 		end
+		local loadAt = #options + 1
 		for _, t in ipairs(T.List(section)) do
 			if T.Fits(section, t, build) then
-				options[#options + 1] = { value = { load = t.name }, text = "Load: " .. t.name, tooltip = T.Describe(section, t) }
+				options[#options + 1] = { value = { load = t.name }, text = t.name, tooltip = T.Describe(section, t) }
 			end
 		end
-		options[#options + 1] = { value = "save", text = ("Save %s as Template..."):format(label),
-			tooltip = ("Save this build's %s under a name, to load into any build."):format(label:lower()) }
-		options[#options + 1] = { value = "manage", text = "Manage Templates...",
+		if #options >= loadAt then table.insert(options, loadAt, { heading = "Load" }) end
+		options[#options + 1] = { heading = "Templates" }
+		options[#options + 1] = { value = "save", text = ("Save %s..."):format(label),
+			tooltip = ("Save this build's %s as a template, to load into any build."):format(label:lower()) }
+		options[#options + 1] = { value = "manage", text = "Manage...",
 			tooltip = ("Every %s template: load, rename or delete them."):format(label:lower()) }
 		frame.templates:SetOptions(options)
 		frame.templates:SetText("Templates")
