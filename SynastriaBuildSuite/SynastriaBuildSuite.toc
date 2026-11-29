@@ -3,6 +3,7 @@
 ## Notes: Save, share and apply Synastria builds: Perks with their options, Talents for every class, Glyphs, Recommended Gear and pet aspects. /sbs
 ## Author: Expulsion
 ## Version: 1.7.2
+## OptionalDeps: DragonUI
 ## SavedVariables: SynastriaBuildSuiteDB
 ## SavedVariablesPerCharacter: SynastriaBuildSuiteCharDB
 
@@ -34,6 +35,7 @@ UI\Skins\Cognac\Atlas.lua
 UI\Skins\Cognac\Skin.lua
 UI\Skins\Classic\Skin.lua
 UI\Skins\MaterialGlass\Skin.lua
+UI\Skins\DragonUI\Skin.lua
 UI\StyleSetup.lua
 UI\Review.lua
 UI\Sources.lua
