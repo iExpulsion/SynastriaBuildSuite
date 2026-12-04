@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.1
+
+### Themes
+
+- **Classic:** Tabs sit side by side with sharp edges, and the open one runs into the page below it.
+- **DragonUI:** Dropdowns are as big as the buttons beside them, and titles sit in the middle of the title band.
+
 ## 1.8.0
 
 ### Themes
