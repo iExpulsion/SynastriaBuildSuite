@@ -1,0 +1,39 @@
+name: Bug Report
+description: "Something Synastria Build Suite gets wrong: a build that doesn't apply, the window or an error."
+labels: [Bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Synastria Build Suite Version
+      description: From the AddOns list or the release zip's name.
+    validations:
+      required: true
+  - type: input
+    id: class
+    attributes:
+      label: Class and Spec
+  - type: textarea
+    id: what
+    attributes:
+      label: What Happened
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: build
+    attributes:
+      label: Build
+      description: If it's about one build, its export string (`/sbs export <name>`, or Export beside it in the window).
+      render: text
+  - type: textarea
+    id: error
+    attributes:
+      label: Lua Error
+      description: The full error text, if there was one.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here.
