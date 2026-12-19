@@ -1,5 +1,7 @@
 # Synastria Build Suite
 
+![Synastria Build Suite: save, share and apply a whole build in one place](docs/images/promo.svg)
+
 A build manager for Synastria (WoW 3.3.5a). Save, share and apply a whole build in one place: perks with
 their options and chosen abilities, talents for every class, glyphs, recommended gear, item affix priority,
 Hunter pet aspects, the spec name and notes.
