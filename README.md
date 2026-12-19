@@ -222,6 +222,10 @@ whole pixels, so their borders may blur slightly.
 same style: Attuned Stats, Attunable Items, Auto Loot, the Resource Bank, the Item Database and Leaderboards. Its
 Auto Loot screen also shows and edits the SBS Gear rules that Hunt Gear syncs.
 
+## Support
+
+Synastria Build Suite is free. If it saves you time, you can [sponsor its development](https://github.com/sponsors/iExpulsion).
+
 ## License
 
 Synastria Build Suite is released under the [MIT License](LICENSE). The game data in `SynastriaBuildSuite/Data` comes from the
