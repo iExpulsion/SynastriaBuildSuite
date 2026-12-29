@@ -19,7 +19,7 @@ local CLASS_ICON = 34
 local HEADER_H = PAD + CLASS_ICON + PAD
 local SECTION_H, LINE_H, SMALL_H, BLOCK_GAP = 22, 16, 13, 14
 local GEAR_ROW, GEAR_ICON, GLYPH_ICON, PERK_ROW = 22, 18, 16, 20
-local TREE_HEAD, AFFIX_ROW, AFFIX_NUMBER_W = 20, 20, 16
+local TREE_HEAD, AFFIX_ROW, AFFIX_NUMBER_W = 20, 20, 26
 local CLASS_ICONS = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
