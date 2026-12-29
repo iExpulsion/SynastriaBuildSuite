@@ -77,7 +77,7 @@ blank.
 In Build lists the build's perks; All Perks lists every perk its classes can use. Check a perk to add it, then
 click it to set its options or chosen ability. Category headings count the build's perks against your limits; click
 one to collapse it, and again to open it. Perks in a set are grouped under its name, and hovering the name shows the
-set's bonuses. **Rank** is your character's rank, and **Status** is how the perk compares with your character. Misc
+set's bonuses. **Rank** is your character's rank (**Max** once it's fully ranked), and **Status** is how the perk compares with your character. Misc
 perks are kept in **Shared Perks**, at the top of the sidebar.
 
 Shared Perks keeps each Misc perk on or off for all your characters. A perk marked **Not Chosen** is left as it is.

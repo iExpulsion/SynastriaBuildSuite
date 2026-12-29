@@ -100,12 +100,17 @@ local function rowStatus(id, entry, look)
 	return status
 end
 
--- The character's rank out of the perk's ranks, and its color: yellow at 0 for a perk that isn't learned.
+-- The character's rank out of the perk's ranks, and its color: green "Max" at the last of several, yellow at 0 for a
+-- perk that isn't learned.
 local function rankText(perk)
 	local rank, maxRank = GetPerkAcquired(perk.id), perk.levels and #perk.levels or 0
-	local text = tostring(rank or 0)
-	if maxRank > 0 then text = text .. "/" .. maxRank end
-	return text, rank and C.muted or C.warn
+	local text, color = tostring(rank or 0), rank and C.muted or C.warn
+	if rank and maxRank > 1 and rank >= maxRank then
+		text, color = "Max", C.good
+	elseif maxRank > 0 then
+		text = text .. "/" .. maxRank
+	end
+	return text, color
 end
 
 local function toggle(id)
