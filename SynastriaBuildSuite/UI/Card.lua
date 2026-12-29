@@ -145,7 +145,7 @@ local function perkGroups(build)
 		local perk = PerkMgrPerks and PerkMgrPerks[entry.id]
 		local cat = perk and Editor.CategoryOf(perk) or 0
 		groups[cat] = groups[cat] or {}
-		table.insert(groups[cat], { entry = entry, perk = perk, name = SBS.Perks.Name(entry.id) })
+		table.insert(groups[cat], { id = entry.id, entry = entry, perk = perk, name = SBS.Perks.Name(entry.id) })
 	end
 	for _, list in pairs(groups) do
 		table.sort(list, function(a, b)
@@ -157,8 +157,8 @@ local function perkGroups(build)
 	return groups
 end
 
--- The perk's chosen ability and the options set on it, as one line, or nil.
-local function perkChoices(entry, mask)
+-- The perk's chosen ability and the options set on it, as lines that fit `width`.
+local function perkChoices(entry, mask, width)
 	local parts = {}
 	if (entry.spell or 0) ~= 0 then parts[#parts + 1] = GetSpellInfo(entry.spell) or ("Spell " .. entry.spell) end
 	if (entry.opt or 0) ~= 0 and PerkMgrPerks and PerkMgrPerks[entry.id] then
@@ -166,7 +166,13 @@ local function perkChoices(entry, mask)
 			if bit.band(entry.opt, bit.lshift(1, o.index - 1)) ~= 0 then parts[#parts + 1] = o.name end
 		end
 	end
-	return #parts > 0 and table.concat(parts, ", ") or nil
+	local lines = {}
+	for i, part in ipairs(parts) do
+		if i < #parts then part = part .. "," end
+		local joined = lines[1] and lines[#lines] .. " " .. part
+		if joined and S.TextWidth(joined, "small") <= width then lines[#lines] = joined else lines[#lines + 1] = part end
+	end
+	return lines
 end
 
 local function perkTip(row)
@@ -187,8 +193,32 @@ local function categoryLabel(cat, count)
 	return ("%s  %s"):format(SBS.PerkEditor.CategoryName(cat), S.Hex(C.muted, tally))
 end
 
+-- Only the build's own perks count: the viewer's would change the card.
+local function inBuild(build)
+	return function(id) return SBS.Perks.Entry(build, id) ~= nil end
+end
+
+local function setTip(set, has)
+	return function(tt)
+		tt:AddLine(set.name, 1, 1, 1)
+		for _, b in ipairs(SBS.Perks.SetBonuses(set, has)) do tt:AddLine(b.text, 1, 1, 1, true) end
+	end
+end
+
+local function drawPerk(row, x, y, indent, mask)
+	local left = x + 8 + indent
+	text(left, y, "normal", C.text, x + PERK_W - left, row.name)
+	local rowH = LINE_H
+	for _, line in ipairs(perkChoices(row.entry, mask, x + PERK_W - left - 8)) do
+		text(left + 8, y + rowH - 1, "small", C.muted, x + PERK_W - left - 8, line)
+		rowH = rowH + SMALL_H
+	end
+	hot(x, y, PERK_W, rowH, perkTip(row))
+	return y + rowH
+end
+
 local function drawPerks(build, x, y)
-	local Editor = SBS.PerkEditor
+	local Editor, has = SBS.PerkEditor, inBuild(build)
 	local groups = perkGroups(build)
 	local mask = SBS.Perks.ClassMask(build.classes and #build.classes > 0 and build.classes or SBS:PlayerClasses())
 	y = heading(x, y, PERK_W, "Perks", S.Count(#(build.perks or {}), "Perk"))
@@ -197,16 +227,56 @@ local function drawPerks(build, x, y)
 		if list then
 			text(x, y, "small", Editor.CategoryColor(cat) or C.heading, PERK_W, categoryLabel(cat, #list))
 			y = y + LINE_H
-			for _, row in ipairs(list) do
-				text(x + 8, y, "normal", C.text, PERK_W - 8, row.name)
-				local choices = perkChoices(row.entry, mask)
-				local rowH = LINE_H + (choices and SMALL_H or 0)
-				if choices then text(x + 16, y + LINE_H - 1, "small", C.muted, PERK_W - 16, choices) end
-				hot(x, y, PERK_W, rowH, perkTip(row))
-				y = y + rowH
+			for _, group in ipairs(Editor.GroupBySet(list)) do
+				local set = group.set
+				if set then
+					local count, total = SBS.Perks.SetCount(set, has)
+					text(x + 8, y, "small", C.set, PERK_W - 8, ("%s  %s"):format(set.name, S.Hex(C.muted, ("%d/%d"):format(count, total))))
+					hot(x, y, PERK_W, LINE_H, setTip(set, has))
+					y = y + LINE_H
+				end
+				for _, row in ipairs(group.perks) do y = drawPerk(row, x, y, set and 8 or 0, mask) end
 			end
 			y = y + 4
 		end
+	end
+	return y
+end
+
+-- Pet aspects ------------------------------------------------------------------------------------------------
+
+-- The build's Hunter pet aspects and how many its perks allow. None when the perks allow none, since they'd do nothing.
+local function petAspects(build)
+	local chosen, limit = {}, 0
+	for _, entry in ipairs(build.pet and build.perks or {}) do
+		if SBS.Perks.HasPetAspects(entry.id) then limit = SBS.Perks.PetAspectLimit(entry.id, inBuild(build)) end
+	end
+	for _, a in ipairs(limit > 0 and SBS.Perks.PetAspects(build.pet) or {}) do
+		if a.on then chosen[#chosen + 1] = a end
+	end
+	return chosen, limit
+end
+
+local function aspectTip(a)
+	return function(tt)
+		tt:SetHyperlink("spell:" .. a.spell)
+		if a.exotic then tt:AddLine("This is an exotic beast and needs the Beast Mastery talent.", 1, 0.2, 1, true) end
+	end
+end
+
+local function drawPetAspects(build, x, y)
+	local chosen, limit = petAspects(build)
+	if #chosen > 0 then
+		y = heading(x, y + BLOCK_GAP - 4, PERK_W, "Pet Aspects", ("%d / %d"):format(#chosen, limit))
+		local half = math.floor((PERK_W - PAD) / 2)
+		for i, a in ipairs(chosen) do
+			local ax, ay = x + (i - 1) % 2 * (half + PAD), y + math.floor((i - 1) / 2) * (GLYPH_ICON + 4)
+			local name = (GetSpellInfo(a.spell) or "Aspect " .. a.spell):gsub("^Aspect: ", "")
+			icon(ax, ay, GLYPH_ICON, spellIcon(a.spell), aspectTip(a))
+			text(ax + GLYPH_ICON + 6, ay + 2, "small", C.text, half - GLYPH_ICON - 6, name)
+			hot(ax + GLYPH_ICON, ay, half - GLYPH_ICON, GLYPH_ICON, aspectTip(a))
+		end
+		y = y + math.ceil(#chosen / 2) * (GLYPH_ICON + 4)
 	end
 	return y
 end
@@ -427,7 +497,7 @@ function Card.Render()
 	end
 	if hasPerks then
 		local col = column(PERK_W)
-		col.y = drawPerks(build, col.x, 0)
+		col.y = drawPetAspects(build, col.x, drawPerks(build, col.x, 0))
 		bottom = col.y
 	end
 	-- affixes and notes go under whichever right-hand column ends higher, or in a column of their own

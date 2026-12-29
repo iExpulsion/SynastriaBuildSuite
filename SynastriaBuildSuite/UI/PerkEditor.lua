@@ -233,7 +233,7 @@ end
 local function groupBySet(perks)
 	local groups, loose, index = {}, {}, {}
 	for _, perk in ipairs(perks) do
-		local set = Perks.SetOf(perk.id)
+		local set = SBS.Perks.SetOf(perk.id)
 		if set then
 			if not index[set] then
 				groups[#groups + 1] = { set = set, perks = {} }
@@ -247,6 +247,7 @@ local function groupBySet(perks)
 	if #loose > 0 then groups[#groups + 1] = { perks = loose } end
 	return groups
 end
+Editor.GroupBySet = groupBySet
 
 -- The list's rows: { cat, counts } for a category's heading, { set, counts } for a set's row, and { perk, entry,
 -- status, indent } for a perk. The second return is the first perk listed.

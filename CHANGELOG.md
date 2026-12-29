@@ -25,6 +25,12 @@
 - **Perks You Can't Switch:** Perks that can't be activated or deactivated no longer have a checkbox. Hover one to
   see why.
 
+### Build Card
+
+- **Pet Aspects:** The card lists the build's Hunter pet aspects.
+- **Perk Sets:** Perks in a set are listed together under the set's name, with how many the build has.
+- **Long Option Lists:** A perk's options go on to another line instead of being cut off.
+
 ### Window
 
 - **Wider Window:** There's more room for perk names and details, talent trees and the other tabs.
