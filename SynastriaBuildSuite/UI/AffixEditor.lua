@@ -89,7 +89,7 @@ local function renderOrder(order, now, comparing)
 		})
 	end
 	if #order == 0 then
-		list:Add({ text = S.Hex(C.muted, "No affixes yet."), sub = "Pick some on the right, or load a preset." })
+		list:Add({ text = S.Hex(C.muted, "No Affixes Yet"), sub = "Pick some on the right, or load a preset." })
 	end
 	list:End()
 end
@@ -173,7 +173,7 @@ local function renderPicker(order)
 	end
 	if list.count == 0 then
 		local filtered = state.search ~= "" or state.statCount > 0
-		list:Add({ text = S.Hex(C.muted, filtered and "No affixes match your search."
+		list:Add({ text = S.Hex(C.muted, filtered and "No Affixes Match"
 			or "The affix list loads with the game's attunement data.") })
 	end
 	list:End()

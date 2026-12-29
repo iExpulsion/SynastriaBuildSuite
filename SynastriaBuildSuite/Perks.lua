@@ -108,9 +108,9 @@ function Perks.Plan(wanted, inScope)
 	for _, w in ipairs(wanted or {}) do
 		local perk = PerkMgrPerks[w.id]
 		if not perk then
-			plan.skipped[#plan.skipped + 1] = { id = w.id, reason = "unknown perk" }
+			plan.skipped[#plan.skipped + 1] = { id = w.id, reason = "Not Available" }
 		elseif not Perks.Usable(perk) then
-			plan.skipped[#plan.skipped + 1] = { id = w.id, reason = "not available to your classes" }
+			plan.skipped[#plan.skipped + 1] = { id = w.id, reason = "Not Available to Your Classes" }
 		else
 			want[w.id] = w
 		end
@@ -126,7 +126,7 @@ function Perks.Plan(wanted, inScope)
 		local mayTurnOff = not Perks.IsShared(id) or (record ~= nil and not record.on and not Perks.Locked(perk))
 		if not want[id] and mayTurnOff and Perks.Usable(perk) and (not inScope or inScope(id)) then
 			if bit.band(perk.flags or 0, FLAG_LOCKED) ~= 0 then
-				plan.skipped[#plan.skipped + 1] = { id = id, reason = "can't be turned off" }
+				plan.skipped[#plan.skipped + 1] = { id = id, reason = "Can't Be Deactivated" }
 			else
 				plan.deactivate[#plan.deactivate + 1] = id
 				active[id] = nil
@@ -144,9 +144,9 @@ function Perks.Plan(wanted, inScope)
 			local limitIndex = Perks.LimitIndex(perk.cat)
 			local limit = GetPerkLimit(limitIndex) or 0
 			if bit.band(perk.flags or 0, FLAG_LOCKED) ~= 0 then
-				plan.skipped[#plan.skipped + 1] = { id = id, reason = "can't be turned on" }
+				plan.skipped[#plan.skipped + 1] = { id = id, reason = "Can't Be Activated" }
 			elseif limitIndex ~= 6 and countActive(active, perk.cat) >= limit then
-				plan.skipped[#plan.skipped + 1] = { id = id, reason = "category full" }
+				plan.skipped[#plan.skipped + 1] = { id = id, reason = "Category Full" }
 			else
 				plan.activate[#plan.activate + 1] = id
 				active[id] = true

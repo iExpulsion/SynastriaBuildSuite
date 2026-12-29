@@ -254,7 +254,7 @@ local function renderList(build, mask, look)
 					list:Add({
 						text = rowText(perk), icon = spellIcon(perk.icon), indent = set and 16 or 4,
 						check = entry ~= nil, checkEnabled = not locked,
-						checkTooltip = locked and "This perk can't be turned on or off." or nil,
+						checkTooltip = locked and "This perk can't be activated or deactivated." or nil,
 						onCheck = function() toggle(id) end,
 						status = rowStatus(id, entry, look),
 						selected = id == state.selected,
@@ -266,9 +266,9 @@ local function renderList(build, mask, look)
 		end
 	end
 	if list.count == 0 then
-		list:Add({ text = S.Hex(C.muted, state.search ~= "" and "No perks match your search."
-			or build.sharedOnly and "No Misc perks to show."
-			or "This build has no perks yet. Show All Perks to add some.") })
+		list:Add({ text = S.Hex(C.muted, state.search ~= "" and "No Perks Match"
+			or build.sharedOnly and "No Misc Perks to Show"
+			or "No Perks Yet: Show All Perks to Add Some") })
 	end
 	list:End()
 end
@@ -338,7 +338,7 @@ local function newOption(parent, width)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(self.label:GetText(), 1, 1, 1)
 		if self.tip and self.tip ~= "" then GameTooltip:AddLine(self.tip, 1, 0.82, 0, true) end
-		if self.group then GameTooltip:AddLine("Only one option in this group can be on.", 0.6, 0.6, 0.66, true) end
+		if self.group then GameTooltip:AddLine("Only one option in this group can be on at a time.", 0.6, 0.6, 0.66, true) end
 		GameTooltip:Show()
 	end)
 	row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -357,8 +357,8 @@ local function renderDetail(build, mask, look)
 		local rank, maxRank = GetPerkAcquired(id), perk.levels and #perk.levels or 0
 		d.icon:SetTexture(spellIcon(perk.icon))
 		d.name:SetText(perk.name)
-		d.sub:SetText(categoryName(perk.cat) .. "   " .. (rank and ("Rank %d/%d on your character"):format(rank, maxRank)
-			or S.Hex(C.warn, "Not learned on your character")))
+		d.sub:SetText(categoryName(perk.cat) .. "   " .. (rank and ("Rank %d/%d on Your Character"):format(rank, maxRank)
+			or S.Hex(C.warn, "Not Learned on Your Character")))
 
 		local locked = Perks.Locked(perk)
 		if shared then
@@ -368,11 +368,11 @@ local function renderDetail(build, mask, look)
 		end
 		d.toggle:SetKind("secondary")
 		if locked then d.toggle:Disable() else d.toggle:Enable() end
-		d.toggle.tooltipText = locked and "This perk can't be turned on or off."
+		d.toggle.tooltipText = locked and "This perk can't be activated or deactivated."
 			or shared and "Misc perks go in Shared Perks, which every build applies." or nil
 		local onChar = GetPerkActive(id)
-		d.state:SetText(rowStatus(id, entry, look) or look.off and "" or (onChar and S.Hex(C.muted, "On for your character")
-			or S.Hex(C.muted, "Off for your character")))
+		d.state:SetText(rowStatus(id, entry, look) or look.off and "" or (onChar and S.Hex(C.muted, "Active on Your Character")
+			or S.Hex(C.muted, "Inactive on Your Character")))
 
 		local y = SECTIONS_Y
 		local function header(fs, text)
@@ -391,9 +391,50 @@ local function renderDetail(build, mask, look)
 			y = y + (fs:GetStringHeight() or 14) + PAD
 		end
 
-		local desc = Perks.Description(id, rank or 1)
-		header(d.effectHead, rank and ("Effect at Rank %d"):format(rank) or "Effect at Rank 1")
-		body(d.effect, desc or S.Hex(C.muted, "No description."))
+		local function effect(head, fs, at, label)
+			local desc = at and at >= 1 and at <= maxRank and Perks.Description(id, at)
+			if desc then
+				header(head, ("Rank %d (%s)"):format(at, label))
+				body(fs, desc)
+			else
+				head:Hide()
+				fs:Hide()
+			end
+		end
+		local nextRank = (rank or 0) + 1
+		effect(d.effectHead, d.effect, rank, "Current")
+		effect(d.nextHead, d.next, nextRank, rank and "Next" or "Once Learned")
+		effect(d.maxHead, d.max, maxRank > nextRank and maxRank or nil, "Max")
+
+		local abilities = Perks.HasAbility(perk) and Perks.Abilities(id, mask) or {}
+		local perRow = math.max(1, math.floor((width + ICON_GAP) / (ICON + ICON_GAP)))
+		for i, a in ipairs(abilities) do
+			local b = pooled(d.abilities, i, function() return newAbility(child) end)
+			b.perk, b.spell, b.flags = id, a.spell, a.flags
+			b.icon:SetTexture(spellIcon(a.spell))
+			local chosen = entry and entry.spell == a.spell
+			b:SetBackdropBorderColor(unpack(chosen and C.accent or C.border))
+			b.icon:SetDesaturated(entry ~= nil and not chosen and (entry.spell or 0) ~= 0)
+			b:SetAlpha(entry and 1 or 0.5)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", PAD + ((i - 1) % perRow) * (ICON + ICON_GAP), -(y + 36 + math.floor((i - 1) / perRow) * (ICON + ICON_GAP)))
+			b:Show()
+		end
+		for i = #abilities + 1, #d.abilities do d.abilities[i]:Hide() end
+		if #abilities > 0 then
+			header(d.abilityHead, "Ability")
+			local spell = entry and (entry.spell or 0) ~= 0 and entry.spell
+			d.abilityNote:ClearAllPoints()
+			d.abilityNote:SetPoint("TOPLEFT", PAD, -y)
+			d.abilityNote:SetWidth(width)
+			d.abilityNote:SetText(spell and (GetSpellInfo(spell) or tostring(spell))
+				or S.Hex(C.muted, entry and "None Chosen" or "Add the Perk to Choose an Ability"))
+			d.abilityNote:Show()
+			y = y + 18 + math.ceil(#abilities / perRow) * (ICON + ICON_GAP) + PAD
+		else
+			d.abilityHead:Hide()
+			d.abilityNote:Hide()
+		end
 
 		local set = Perks.SetOf(id)
 		if set then
@@ -417,36 +458,6 @@ local function renderDetail(build, mask, look)
 		else
 			d.setHead:Hide()
 			d.set:Hide()
-		end
-
-		local abilities = Perks.HasAbility(perk) and Perks.Abilities(id, mask) or {}
-		local perRow = math.max(1, math.floor((width + ICON_GAP) / (ICON + ICON_GAP)))
-		for i, a in ipairs(abilities) do
-			local b = pooled(d.abilities, i, function() return newAbility(child) end)
-			b.perk, b.spell, b.flags = id, a.spell, a.flags
-			b.icon:SetTexture(spellIcon(a.spell))
-			local chosen = entry and entry.spell == a.spell
-			b:SetBackdropBorderColor(unpack(chosen and C.accent or C.border))
-			b.icon:SetDesaturated(entry ~= nil and not chosen and (entry.spell or 0) ~= 0)
-			b:SetAlpha(entry and 1 or 0.5)
-			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", PAD + ((i - 1) % perRow) * (ICON + ICON_GAP), -(y + 36 + math.floor((i - 1) / perRow) * (ICON + ICON_GAP)))
-			b:Show()
-		end
-		for i = #abilities + 1, #d.abilities do d.abilities[i]:Hide() end
-		if #abilities > 0 then
-			header(d.abilityHead, "Ability")
-			local spell = entry and (entry.spell or 0) ~= 0 and entry.spell
-			d.abilityNote:ClearAllPoints()
-			d.abilityNote:SetPoint("TOPLEFT", PAD, -y)
-			d.abilityNote:SetWidth(width)
-			d.abilityNote:SetText(spell and ("Chosen: " .. (GetSpellInfo(spell) or spell))
-				or S.Hex(C.muted, entry and "None chosen yet." or "Add the perk to choose an ability."))
-			d.abilityNote:Show()
-			y = y + 18 + math.ceil(#abilities / perRow) * (ICON + ICON_GAP) + PAD
-		else
-			d.abilityHead:Hide()
-			d.abilityNote:Hide()
 		end
 
 		local options = Perks.Options(id, mask)
@@ -517,7 +528,7 @@ local function summary(look)
 		if options > 0 then parts[#parts + 1] = S.Count(options, "Option Change") end
 		text = table.concat(parts, ", ")
 		if changes > 0 and not Perks.Writable() then
-			text = text .. "   " .. S.Hex(C.bad, "Needs an Innkeeper")
+			text = text .. "   " .. S.Hex(C.warn, "Visit an Innkeeper")
 		end
 	end
 	return text
@@ -537,7 +548,7 @@ function Editor.Render(build)
 		text = summary(look)
 	else
 		panel.list:Begin()
-		panel.list:Add({ text = S.Hex(C.muted, "Perk data hasn't arrived from the server yet.") })
+		panel.list:Add({ text = S.Hex(C.muted, "Perk Data Hasn't Arrived from the Server Yet") })
 		panel.list:End()
 		state.selected = nil
 		renderDetail(build, 0, nil)
@@ -583,15 +594,13 @@ local function createDetail(width, height)
 	d.state:SetPoint("LEFT", d.toggle, "RIGHT", GAP, 0)
 	d.state:SetPoint("RIGHT", -PAD, 0)
 
-	d.effectHead = S.Text(child, "normal")
-	d.effect = S.Text(child, "small")
-	d.setHead = S.Text(child, "normal")
-	d.set = S.Text(child, "small")
-	d.abilityHead = S.Text(child, "normal")
+	for _, key in ipairs({ "effect", "next", "max", "set", "info" }) do
+		d[key .. "Head"] = S.Text(child, "normal", C.heading)
+		d[key] = S.Text(child, "small")
+	end
+	d.abilityHead = S.Text(child, "normal", C.heading)
 	d.abilityNote = S.Text(child, "small")
-	d.optionHead = S.Text(child, "normal")
-	d.infoHead = S.Text(child, "normal")
-	d.info = S.Text(child, "small")
+	d.optionHead = S.Text(child, "normal", C.heading)
 	d.abilities, d.options = {}, {}
 	return d
 end

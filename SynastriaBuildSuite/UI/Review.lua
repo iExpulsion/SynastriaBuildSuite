@@ -43,13 +43,13 @@ local function lines(plan)
 	if #p.activate + #p.deactivate + #p.options + #p.spells + #p.skipped > 0 then
 		add("Perks", nil, true)
 		if p.needsInnkeeper and not SBS.Perks.Writable() then
-			add(S.Hex(C.warn, "Turning perks on or off needs the Perk Manager open at an innkeeper."), nil, false, function(tt)
+			add(S.Hex(C.warn, "Visit an Innkeeper to Activate Perks"), nil, false, function(tt)
 				tt:AddLine("Away from an Innkeeper", 1, 1, 1)
-				tt:AddLine("Those changes are skipped; the rest still applies. Apply again at an innkeeper.", 0.8, 0.8, 0.8, true)
+				tt:AddLine("Perks are activated and deactivated with the Perk Manager open at an innkeeper. Those changes are skipped for now; the rest still applies.", 0.8, 0.8, 0.8, true)
 			end)
 		end
-		for _, id in ipairs(p.activate) do add(SBS.Perks.Name(id), S.Hex(C.good, "Turn On")) end
-		for _, id in ipairs(p.deactivate) do add(SBS.Perks.Name(id), S.Hex(C.bad, "Turn Off")) end
+		for _, id in ipairs(p.activate) do add(SBS.Perks.Name(id), S.Hex(C.good, "Activate")) end
+		for _, id in ipairs(p.deactivate) do add(SBS.Perks.Name(id), S.Hex(C.bad, "Deactivate")) end
 		local optionsByPerk = {}
 		for _, o in ipairs(p.options) do optionsByPerk[o.id] = (optionsByPerk[o.id] or 0) + 1 end
 		for id, n in pairs(optionsByPerk) do add(SBS.Perks.Name(id), S.Hex(C.warn, n == 1 and "1 Option" or (n .. " Options"))) end

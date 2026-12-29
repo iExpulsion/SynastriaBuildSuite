@@ -377,7 +377,7 @@ end
 local function renderInnkeeper()
 	local at = SBS.Perks.Writable()
 	frame.innDot:SetVertexColor(unpack(at and C.good or C.warn))
-	frame.innText:SetText(at and "Perk Manager Open at an Innkeeper" or "Perk Activations Need an Innkeeper")
+	frame.innText:SetText(at and "At an Innkeeper: Perks Can Be Activated" or "Visit an Innkeeper to Activate Perks")
 	frame.innText:SetTextColor(unpack(at and C.good or C.muted))
 end
 
@@ -618,7 +618,7 @@ local function createSidebar(f, edge)
 
 	f.noMatches = S.Text(side, "small", C.muted)
 	f.noMatches:SetPoint("TOP", 0, -(listTop + PAD))
-	f.noMatches:SetText("No builds match your search.")
+	f.noMatches:SetText("No Builds Match")
 
 	local footer = CreateFrame("Frame", nil, side)
 	footer:SetPoint("BOTTOMLEFT")
