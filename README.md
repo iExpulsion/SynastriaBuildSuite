@@ -110,7 +110,7 @@ for you (glyphs are used up when socketed). If the socket already holds a differ
 **Replace** and asks for a second click, since the old glyph is destroyed. The buttons hide in combat. **Open Glyph
 Frame** opens the game's window for anything else, such as removing a glyph.
 
-![The Glyphs tab: two socketed major glyphs, a third in bags with its Replace button, and the glyph picker for that socket](docs/images/glyphs.png)
+![The Glyphs tab: two socketed major glyphs, the missing ones marked, and the glyph picker for the selected socket](docs/images/glyphs.png)
 
 ### Gear
 
