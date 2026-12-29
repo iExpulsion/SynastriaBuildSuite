@@ -73,7 +73,7 @@ function API.AffixList()
 	return SBS.Affixes.List()
 end
 
--- The abilities perks can grant (Data/Abilities.lua), which Companion also ships. Since version 2.
+-- The abilities that perks can be set to improve (Data/Abilities.lua), which Companion also ships. Since version 2.
 function API.AbilityList()
 	return NS.AbilityData
 end

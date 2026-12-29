@@ -515,7 +515,7 @@ function Perks.HasAbility(perk)
 	return bit.band(perk.flags or 0, 0x10000) ~= 0
 end
 
--- Abilities perk `id` can grant to these classes, as {spell, flags}; flags 1 = deals damage, 2 = heals.
+-- Abilities of these classes that perk `id` can be set to improve, as {spell, flags}; flags 1 = deals damage, 2 = heals.
 function Perks.Abilities(id, mask)
 	local list = {}
 	if id >= ABILITY_PERK_FIRST and id <= ABILITY_PERK_LAST then
