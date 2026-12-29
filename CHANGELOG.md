@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.9.0
+
+### Shared Perks
+
+- **Class-Only Misc Perks:** Applying a build no longer turns off Misc perks that only the current class has, like a
+  Shaman's Automatic Totems, because the list was made on another class. They show as **Not Chosen** and are left as
+  they are until you choose, and saving a build on that class adds them to the list.
+- **Use Current Perks:** Updating Shared Perks from one character keeps the perks and options only your other classes
+  have. It used to drop them.
+- **With Companion:** If you also use Synastria Companion, its new perk loadouts use the same Shared Perks, so a change
+  in either addon shows in both. Build Suite works the same without it.
+
+### Perks
+
+- **Collapsible Categories:** Click a category's heading to collapse it, and again to open it. Build Suite remembers
+  which ones you collapsed.
+- **Rank and Status Columns:** Your rank and how each perk compares with your character have their own columns, and
+  fully ranked perks show a green **Max**.
+- **Rank Preview:** A perk's details show what it does at your rank, the next one and its top rank.
+- **Perks You Can't Switch:** Perks that can't be activated or deactivated no longer have a checkbox. Hover one to
+  see why.
+
 ## 1.8.1
 
 ### Themes
