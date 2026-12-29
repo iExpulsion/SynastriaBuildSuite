@@ -99,7 +99,8 @@ local function countActive(active, cat)
 end
 
 -- What applying `wanted` (a build's perk list) would change, without changing anything. `inScope(id)`, when given,
--- limits which active perks may be turned off (Shared Perks only touch Misc perks).
+-- limits which active perks may be turned off (Shared Perks only touch Misc perks). A Misc perk is turned off only
+-- when Shared Perks has it off. An entry's `mask`, when given, limits which option bits are compared.
 function Perks.Plan(wanted, inScope)
 	local plan = { deactivate = {}, activate = {}, options = {}, spells = {}, skipped = {} }
 	local want, active = {}, {}
@@ -121,7 +122,8 @@ function Perks.Plan(wanted, inScope)
 
 	for id in pairs(active) do
 		local perk = PerkMgrPerks[id]
-		if not want[id] and Perks.Usable(perk) and (not inScope or inScope(id)) then
+		local mayTurnOff = not Perks.IsShared(id) or Perks.Shared().off[id] ~= nil
+		if not want[id] and mayTurnOff and Perks.Usable(perk) and (not inScope or inScope(id)) then
 			if bit.band(perk.flags or 0, FLAG_LOCKED) ~= 0 then
 				plan.skipped[#plan.skipped + 1] = { id = id, reason = "can't be turned off" }
 			else
@@ -153,6 +155,7 @@ function Perks.Plan(wanted, inScope)
 		local have = GetPerkOptions(id) or 0
 		if (perk.options or 0) ~= 0 and w.opt ~= have then
 			local diff = bit.bxor(w.opt, have)
+			if w.mask then diff = bit.band(diff, w.mask) end
 			for i = 1, MAX_OPTION do
 				local mask = bit.lshift(1, i - 1)
 				if bit.band(diff, mask) ~= 0 then
@@ -209,9 +212,120 @@ function Perks.Name(id)
 end
 
 -- Shared perks ----------------------------------------------------------------------------------------------
--- Misc perks (category 19) live in one account-wide list, SynastriaBuildSuiteDB.shared, that every build applies.
+-- Misc perks (category 19) live in one account-wide list, SynastriaBuildSuiteDB.shared, that every build applies:
+-- `perks` lists the ones kept on and `off[id]` holds the ones kept off, each { id, opt, known, spell }. Some Misc
+-- perks and options belong to one class, so a perk in neither, and an option bit missing from `known`, hasn't been
+-- chosen on any character that has it, and applying leaves it be.
 
 Perks.SHARED_CAT = 19
+
+-- The option bits this character can set on a perk.
+local function visibleBits(id)
+	local bits = 0
+	for _, o in ipairs(Perks.Options(id, CustomGetClassMask())) do bits = bit.bor(bits, bit.lshift(1, o.index - 1)) end
+	return bits
+end
+
+-- Lists saved up to 1.8.1 held only the perks kept on, and everything else was turned off. That stays true for what
+-- every class has; class-only perks and options may just never have been seen, so they start as not chosen.
+local function convertShared(shared)
+	for _, w in ipairs(shared.perks) do
+		w.known = w.opt or 0
+		for _, o in ipairs(Perks.Options(w.id, 0)) do w.known = bit.bor(w.known, bit.lshift(1, o.index - 1)) end
+	end
+	for id, perk in pairs(#shared.perks > 0 and PerkMgrPerks or {}) do
+		if Perks.IsShared(id) and not Perks.Locked(perk) and Perks.UsableFor(perk, 0) and not Perks.Entry(shared, id) then
+			shared.off[id] = { id = id, opt = 0, known = 0, spell = 0 }
+		end
+	end
+end
+
+-- The shared list, converted from its old form once the perk data is there to do it.
+function Perks.Shared()
+	local shared = SBS.db.shared
+	if not shared.off and PerkMgrPerks then
+		shared.off = {}
+		convertShared(shared)
+	end
+	return shared
+end
+
+local function setShared(entry, on)
+	local shared = Perks.Shared()
+	for i = #shared.perks, 1, -1 do
+		if shared.perks[i].id == entry.id then table.remove(shared.perks, i) end
+	end
+	shared.off[entry.id] = not on and entry or nil
+	if on then
+		shared.perks[#shared.perks + 1] = entry
+		table.sort(shared.perks, function(a, b) return a.id < b.id end)
+	end
+end
+
+-- Takes the character's options into a shared entry: every one it can see, or with `missing` only those not chosen
+-- yet. Options of other classes keep what was chosen there.
+function Perks.TakeOptions(entry, missing)
+	local bits = visibleBits(entry.id)
+	if missing then bits = bit.bxor(bits, bit.band(bits, entry.known)) end
+	local kept = bit.bxor(entry.opt, bit.band(entry.opt, bits))
+	entry.opt = bit.bor(kept, bit.band(GetPerkOptions(entry.id) or 0, bits))
+	entry.known = bit.bor(entry.known, bits)
+end
+
+local function sharedEntry(id)
+	local shared = Perks.Shared()
+	return Perks.Entry(shared, id) or shared.off[id]
+end
+
+function Perks.IsChosen(id)
+	return sharedEntry(id) ~= nil
+end
+
+local function recordShared(id, on)
+	local entry = sharedEntry(id) or { id = id, opt = 0, known = 0 }
+	entry.spell = GetDruidSpec and GetDruidSpec(id) or 0
+	Perks.TakeOptions(entry)
+	setShared(entry, on)
+end
+
+-- The Misc perks this character has a say in: learned ones it can use, and locked ones only while they're on.
+local function eachShared(fn)
+	for id, perk in pairs(PerkMgrPerks or {}) do
+		if Perks.IsShared(id) and Perks.Usable(perk) and (GetPerkActive(id) or (GetPerkAcquired(id) and not Perks.Locked(perk))) then
+			fn(id)
+		end
+	end
+end
+
+-- Adds the Misc perks and options nobody has chosen yet, on or off, as this character has them.
+function Perks.LearnShared()
+	eachShared(function(id)
+		local entry = sharedEntry(id)
+		if entry then Perks.TakeOptions(entry, true) else recordShared(id, GetPerkActive(id) ~= nil) end
+	end)
+end
+
+-- Makes the shared list match every Misc perk this character has. Other classes' perks and options stay.
+function Perks.UseCurrentShared()
+	eachShared(function(id) recordShared(id, GetPerkActive(id) ~= nil) end)
+end
+
+-- Turns a shared perk on (with the character's own options and ability) or off. Returns whether it's on.
+function Perks.ToggleShared(id)
+	local entry = Perks.Entry(Perks.Shared(), id)
+	if entry then setShared(entry, false) else recordShared(id, true) end
+	return entry == nil
+end
+
+-- An entry's options, with the character's own for any not chosen yet.
+function Perks.EntryOptions(entry)
+	local opt = entry.opt or 0
+	if entry.known then
+		local have = GetPerkOptions(entry.id) or 0
+		opt = bit.bor(opt, bit.bxor(have, bit.band(have, entry.known)))
+	end
+	return opt
+end
 
 function Perks.IsShared(id)
 	local perk = PerkMgrPerks and PerkMgrPerks[id]
@@ -227,31 +341,23 @@ function Perks.Split(list)
 	return own, shared
 end
 
--- Adds perks to the shared list, keeping entries it already has. Returns how many were new.
-function Perks.AddShared(list)
-	local shared = SBS.db.shared.perks
-	local added = 0
-	for _, w in ipairs(list) do
-		if not Perks.Entry(SBS.db.shared, w.id) then
-			shared[#shared + 1] = { id = w.id, opt = w.opt or 0, spell = w.spell or 0 }
-			added = added + 1
-		end
-	end
-	table.sort(shared, function(a, b) return a.id < b.id end)
-	return added
-end
-
 -- The perk plan for a build: its own perks plus the shared ones. The Shared Perks entry (`sharedOnly`), and a build
 -- still waiting for its perks (`perksPending`), plan the shared list alone and leave every other perk as it is.
 function Perks.BuildPlan(build)
 	return Perks.Plan(Perks.Wanted(build), (build.sharedOnly or build.perksPending) and Perks.IsShared or nil)
 end
 
--- What applying a build wants: its own perks plus the shared ones.
+-- What applying a build wants: its own perks plus the shared ones this character has a use for, with the option bits
+-- that are both chosen and settable here.
 function Perks.Wanted(build)
 	local list = {}
 	for _, w in ipairs(build.perks or {}) do list[#list + 1] = w end
-	for _, w in ipairs(SBS.db.shared.perks) do list[#list + 1] = w end
+	for _, w in ipairs(Perks.Shared().perks) do
+		local perk = PerkMgrPerks[w.id]
+		if perk and Perks.Usable(perk) and (GetPerkActive(w.id) or not Perks.Locked(perk)) then
+			list[#list + 1] = { id = w.id, opt = w.opt, spell = w.spell, mask = bit.band(w.known, visibleBits(w.id)) }
+		end
+	end
 	return list
 end
 

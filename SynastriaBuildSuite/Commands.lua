@@ -65,12 +65,9 @@ function SBS:Report(plan)
 	if plan.spec then self:Print("  Spec name: %s", plan.spec) end
 end
 
--- Stores a captured build; the first save that reads perks also fills an empty Shared Perks list.
+-- Stores a captured build; a save that reads perks also adds the Misc perks Shared Perks has no choice for yet.
 local function saveBuild(self, build, missed, readPerks)
-	if readPerks and #self.db.shared.perks == 0 then
-		local _, misc = SBS.Perks.Split(SBS.Perks.Capture())
-		SBS.Perks.AddShared(misc)
-	end
+	if readPerks then SBS.Perks.LearnShared() end
 	self.db.builds[build.name] = build
 	self:Print("Saved %s.", build.name)
 	for _, class in ipairs(missed) do
@@ -102,10 +99,7 @@ end
 -- Specs other than the active one can't show their perks, so their new builds fill them in on first switching.
 function SBS:SaveAllSpecs()
 	local links, active, waiting, saved = self:Links(), self:ActiveGroup(), {}, 0
-	if #self.db.shared.perks == 0 then
-		local _, misc = SBS.Perks.Split(SBS.Perks.Capture())
-		SBS.Perks.AddShared(misc)
-	end
+	SBS.Perks.LearnShared()
 	for group = 1, self:SpecCount() do
 		local old = links[group] and self.db.builds[links[group]]
 		local label = GetCustomGameDataString and GetCustomGameDataString(21, group) or ""

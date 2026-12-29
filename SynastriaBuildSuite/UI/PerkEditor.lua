@@ -66,7 +66,7 @@ end
 
 -- Misc perks are edited in the shared list, every other perk in the build.
 local function owner(id)
-	return Perks.IsShared(id) and SBS.db.shared or current
+	return Perks.IsShared(id) and Perks.Shared() or current
 end
 
 local function entryFor(id)
@@ -94,6 +94,8 @@ local function rowStatus(id, entry, look)
 	elseif entry and look.activate[id] then status = S.Hex(C.warn, "To Activate")
 	elseif entry then status = S.Hex(C.muted, "Active")
 	elseif look.deactivate[id] then status = S.Hex(C.bad, "To Deactivate")
+	elseif Perks.IsShared(id) and not Perks.IsChosen(id) and not Perks.Locked(PerkMgrPerks[id]) then
+		status = S.Hex(C.muted, "Not Chosen")
 	end
 	if entry and look.options[id] and not look.skipped[id] then status = status .. S.Hex(C.warn, ", Options Differ") end
 	return status
@@ -111,7 +113,9 @@ local function toggle(id)
 	local perk = PerkMgrPerks[id]
 	if perk and not Perks.Locked(perk) then
 		state.selected = id
-		PlaySound(Perks.Toggle(owner(id), id) and "igMainMenuOptionCheckBoxOn" or "igMainMenuOptionCheckBoxOff")
+		local on
+		if Perks.IsShared(id) then on = Perks.ToggleShared(id) else on = Perks.Toggle(current, id) end
+		PlaySound(on and "igMainMenuOptionCheckBoxOn" or "igMainMenuOptionCheckBoxOff")
 		SBS:Changed()
 	end
 end
@@ -130,6 +134,10 @@ local function rowTooltip(id)
 		if desc then tt:AddLine(desc, 1, 1, 1, true) end
 		tt:AddLine(Perks.IsShared(id) and "Check to add it to Shared Perks. Click the name for details and options."
 			or "Check to add it to the build. Click the name for details and options.", 0.6, 0.6, 0.66, true)
+		if Perks.IsShared(id) and not Perks.Locked(perk) and not Perks.IsChosen(id) then
+			tt:AddLine("Not chosen yet, so builds leave it as it is. To have them turn it off, check it, then uncheck it.",
+				0.6, 0.6, 0.66, true)
+		end
 	end
 end
 
@@ -318,6 +326,7 @@ local function newOption(parent, width)
 	row.label:SetPoint("RIGHT", -4, 0)
 	row:SetScript("OnClick", function(self)
 		local entry = entryFor(self.perk)
+		if entry and entry.known then Perks.TakeOptions(entry, true) end
 		if entry and Perks.SetOption(entry, self.options, self.index, not self.check.on) then
 			PlaySound("igMainMenuOptionCheckBoxOn")
 			SBS:Changed()
@@ -445,7 +454,7 @@ local function renderDetail(build, mask, look)
 			local row = pooled(d.options, i, function() return newOption(child, width) end)
 			row.perk, row.options, row.index, row.tip, row.group = id, options, o.index, o.tip, o.group
 			row.label:SetText(o.name)
-			row.check:SetChecked(entry and bit.band(entry.opt or 0, bit.lshift(1, o.index - 1)) ~= 0)
+			row.check:SetChecked(entry and bit.band(Perks.EntryOptions(entry), bit.lshift(1, o.index - 1)) ~= 0)
 			row.check:SetEnabled(entry ~= nil)
 			row.label:SetTextColor(unpack(entry and C.text or C.muted))
 			row:ClearAllPoints()

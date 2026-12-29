@@ -78,6 +78,11 @@ In Build lists the build's perks; All Perks lists every perk its classes can use
 click it to set its options or chosen ability. Category headers count the build's perks against your limits,
 and perks in a set show the set's bonuses. Misc perks are kept in **Shared Perks**, at the top of the sidebar.
 
+Shared Perks keeps each Misc perk on or off for all your characters. A perk marked **Not Chosen** is left as it is.
+Saving a build adds the ones the list has no choice for yet, so a class's own perks, like a Shaman's Automatic Totems,
+join it the first time you save on that class. **Use Current Perks** replaces the list with this character's Misc
+perks and keeps what only your other classes have.
+
 Perk activations need the Perk Manager open at an innkeeper; the title bar shows whether it is. Perk options
 and chosen abilities apply anywhere.
 

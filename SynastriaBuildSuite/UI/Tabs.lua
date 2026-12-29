@@ -34,9 +34,7 @@ end
 Tabs.actions.perks = {
 	{ label = "Use Current Perks", tooltip = "Replace this list with your character's active perks. Class perks for classes you don't have stay.", usable = hasBuildClass, unusableTip = NOT_YOURS, run = function(build)
 		if build.sharedOnly then
-			local _, misc = SBS.Perks.Split(SBS.Perks.Capture())
-			SBS.db.shared.perks = {}
-			SBS.Perks.AddShared(misc)
+			SBS.Perks.UseCurrentShared()
 		else
 			SBS.Build.CopyCurrent(build, { perks = true })
 		end
