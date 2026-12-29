@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.12.0. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.13.0-5-g1036cb5. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- MaterialCraftUI: a flat dark style kit for WoW 3.3.5 addons on Material 3 color roles: one accent color, 1px
 -- borders, state layers and a few button kinds. Each addon ships its own copy, listed in its .toc, and reads it
@@ -621,6 +621,32 @@ local function paint(b)
 	b.skin.paintButton(b, b:IsEnabled() == 1 or b:IsEnabled() == true)
 end
 
+-- Shows a tooltip on GameTooltip. tip is plain text (one wrapped paragraph) or { title, text, warning }: the title in
+-- white, the text under it in gray and the warning in the warning color, each optional. Every control's tooltip in
+-- the kit takes either form.
+local function tipLine(empty, text, r, g, b)
+	local shown = text ~= nil and text ~= ""
+	if shown and empty then
+		GameTooltip:SetText(text, r, g, b, 1, true)
+	elseif shown then
+		GameTooltip:AddLine(text, r, g, b, true)
+	end
+	return empty and not shown
+end
+
+function S.ShowTip(owner, anchor, tip)
+	GameTooltip:SetOwner(owner, anchor or "ANCHOR_TOP")
+	if type(tip) == "table" then
+		local warn = S.colors.warn or { 1, 0.7, 0.2 }
+		local empty = tipLine(true, tip.title, 1, 1, 1)
+		empty = tipLine(empty, tip.text, 0.8, 0.8, 0.8)
+		tipLine(empty, tip.warning, warn[1], warn[2], warn[3])
+	else
+		GameTooltip:SetText(tip, nil, nil, nil, nil, true)
+	end
+	GameTooltip:Show()
+end
+
 -- `template` makes it from a frame template; a secure one keeps the template's own click handler, so onClick is
 -- left unset (hook OnClick instead).
 function S.Button(parent, label, kind, width, onClick, tooltip, template)
@@ -647,9 +673,7 @@ function S.Button(parent, label, kind, width, onClick, tooltip, template)
 		self.hovered = true
 		paint(self)
 		if self.tooltipText then
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(self.tooltipText, nil, nil, nil, nil, true)
-			GameTooltip:Show()
+			S.ShowTip(self, "ANCHOR_TOP", self.tooltipText)
 		end
 	end)
 	b:SetScript("OnLeave", function(self)
@@ -699,9 +723,7 @@ function S.Check(parent, size, onClick)
 		self.hovered = true
 		paintCheck(self)
 		if self.tooltipText then
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:SetText(self.tooltipText, nil, nil, nil, nil, true)
-			GameTooltip:Show()
+			S.ShowTip(self, "ANCHOR_RIGHT", self.tooltipText)
 		end
 	end)
 	b:SetScript("OnLeave", function(self)
@@ -773,9 +795,7 @@ function S.Slider(parent, width, min, max, step, onChange, format)
 		self.hovered = true
 		paintSlider(self)
 		if self.tooltipText then
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(self.tooltipText, nil, nil, nil, nil, true)
-			GameTooltip:Show()
+			S.ShowTip(self, "ANCHOR_TOP", self.tooltipText)
 		end
 	end)
 	s:SetScript("OnLeave", function(self)
@@ -1015,9 +1035,7 @@ function S.Dropdown(parent, width, onSelect)
 					if it.preview then
 						showPreview(menu, it.preview())
 					elseif it.tooltip then
-						GameTooltip:SetOwner(it, "ANCHOR_RIGHT")
-						GameTooltip:SetText(it.tooltip, nil, nil, nil, nil, true)
-						GameTooltip:Show()
+						S.ShowTip(it, "ANCHOR_RIGHT", it.tooltip)
 					end
 				end)
 				item:SetScript("OnLeave", function()
@@ -1108,9 +1126,7 @@ function S.ContextMenu()
 			end)
 			it:SetScript("OnEnter", function(self)
 				if self.tooltip then
-					GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-					GameTooltip:SetText(self.tooltip, nil, nil, nil, nil, true)
-					GameTooltip:Show()
+					S.ShowTip(self, "ANCHOR_RIGHT", self.tooltip)
 				end
 			end)
 			it:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1478,7 +1494,42 @@ end
 local Table = {}
 S.Table = Table
 
-local HEADER_H, WHEEL_ROWS, BAR_SPACE = 22, 3, 10
+local HEADER_H, WHEEL_ROWS, BAR_SPACE, FOLD_SPACE = 22, 3, 10, 14
+
+-- Points a group header's fold arrow right when the group is folded away and down when it's open. The arrow is the
+-- left 9/16 of its texture, pointing down, with its point near the top of that box (S.AddArrow).
+local function paintFold(fold, folded, color)
+	fold:ClearAllPoints()
+	if folded then
+		fold:SetTexCoord(0.5625, 0, 0, 0, 0.5625, 1, 0, 1)
+		fold:SetSize(8, 9)
+		fold:SetPoint("LEFT", 8, 0)
+	else
+		fold:SetTexCoord(0, 0.5625, 0, 1)
+		fold:SetSize(9, 8)
+		fold:SetPoint("LEFT", 6, -2)
+	end
+	fold:SetVertexColor(unpack(color))
+	fold:Show()
+end
+
+-- Places a row's name (the first column without checkboxes) with its icon, and the checkboxes before it.
+local function placeName(self, row, indent, hasIcon)
+	for c = 1, self.nameCol do
+		local col, box = self.columns[c], row.checks[c]
+		local x = col.x + 6 + indent
+		if box then
+			box:ClearAllPoints()
+			box:SetPoint("LEFT", row, "LEFT", x, 0)
+		end
+		if c == self.nameCol then
+			local inset = hasIcon and self.rowH or 0
+			row.icon:SetPoint("LEFT", row, "LEFT", x, 0)
+			row.cells[c]:SetPoint("LEFT", row, "LEFT", x + inset, 0)
+			row.cells[c]:SetWidth(col.width - 12 - (col.barInset or 0) - indent - inset)
+		end
+	end
+end
 
 local function newRow(self, i)
 	local C = S.colors
@@ -1503,16 +1554,30 @@ local function newRow(self, i)
 		fs:SetHeight(self.rowH)
 		row.cells[c] = fs
 	end
-	if self.icons then row.icon:SetPoint("LEFT", row, "LEFT", self.columns[1].x + 6, 0) end
-	-- a group header row: one label across the row on the header color
+	-- a group header row: one label across the row on the header color, with its fold arrow before it and its status
+	-- on the right for tables that give them
 	row.headerTex = S.Solid(row, "BACKGROUND", C.panel)
 	row.headerTex:SetDrawLayer("BACKGROUND", 1)
 	row.headerTex:SetAllPoints()
 	row.headerTex:Hide()
 	row.headerText = S.Text(row, "small", C.heading)
-	row.headerText:SetPoint("LEFT", 6, 0)
-	row.headerText:SetPoint("RIGHT", -6 - BAR_SPACE, 0)
+	row.headerText:SetPoint("LEFT", self.collapsed and 6 + FOLD_SPACE or 6, 0)
+	if self.headerStatus then
+		row.headerStatus = S.Text(row, "small", C.muted)
+		row.headerStatus:SetPoint("RIGHT", -6 - BAR_SPACE, 0)
+		row.headerStatus:Hide()
+		row.headerText:SetPoint("RIGHT", row.headerStatus, "LEFT", -6, 0)
+	else
+		row.headerText:SetPoint("RIGHT", -6 - BAR_SPACE, 0)
+	end
+	row.headerText:SetJustifyH("LEFT")
 	row.headerText:Hide()
+	if self.collapsed then
+		row.fold = row:CreateTexture(nil, "ARTWORK")
+		row.fold:SetTexture("Interface\\Buttons\\UI-SortArrow")
+		row.fold:SetDesaturated(true)
+		row.fold:Hide()
+	end
 	if self.headerColor then
 		row.headerRule = S.Solid(row, "ARTWORK", C.heading)
 		row.headerRule:SetHeight(1)
@@ -1553,7 +1618,7 @@ local function newRow(self, i)
 		if item and self.onClick and not (self.reorder and self.reorder:Busy()) then self.onClick(item, button, r) end
 	end)
 	if self.reorder then
-		self.reorder:Attach(row, function(r) return r.item and self.cell(r.item, self.columns[1].key) end)
+		self.reorder:Attach(row, function(r) return r.item and self.cell(r.item, self.columns[self.nameCol].key) end)
 	end
 	-- a checkbox in each column marked check, placed by layout and shown by Redraw
 	row.checks = {}
@@ -1583,12 +1648,17 @@ local function paintHeader(self)
 	end
 end
 
--- The narrowest a column can be and still show its whole header: the label, its padding and the sort arrow's
--- space, plus the scroll bar's for the last column.
+-- A header label's gap on the right: the sort arrow's space, or the cells' own padding in a column that can't sort,
+-- so a right-aligned label lines up with its cells.
+local function labelInset(col)
+	return (col.sortable == false and 6 or 16) + (col.barInset or 0)
+end
+
+-- The narrowest a column can be and still show its whole header.
 local function headerWidth(self, c, col)
 	local need = 0
 	if col.label and col.label ~= "" then
-		need = math.ceil(self.headers[c].label:GetStringWidth()) + 6 + 16 + 2 + (col.barInset or 0)
+		need = math.ceil(self.headers[c].label:GetStringWidth()) + 6 + 2 + labelInset(col)
 	end
 	return need
 end
@@ -1628,32 +1698,35 @@ local function layout(self)
 		local h = self.headers[c]
 		h:SetSize(col.width, HEADER_H)
 		h:SetPoint("TOPLEFT", col.x, 0)
-		h.label:SetPoint("RIGHT", -16 - (col.barInset or 0), 0)
+		h.label:SetPoint("RIGHT", -labelInset(col), 0)
 		h.arrow:SetPoint("RIGHT", -4 - (col.barInset or 0), 0)
 		if col.hidden or self.plain then h:Hide() else h:Show() end
-		local inset = (c == 1 and self.icons) and self.rowH or 0
 		for _, row in ipairs(self.rows) do
 			local fs = row.cells[c]
 			fs:ClearAllPoints()
-			fs:SetPoint("LEFT", row, "LEFT", col.x + 6 + inset, 0)
-			fs:SetWidth(col.width - 12 - (col.barInset or 0) - inset)
+			fs:SetPoint("LEFT", row, "LEFT", col.x + 6, 0)
+			fs:SetWidth(col.width - 12 - (col.barInset or 0))
 			if col.hidden then fs:Hide() else fs:Show() end
 			local box = row.checks[c]
 			if box then
 				box:ClearAllPoints()
-				box:SetPoint("LEFT", row, "LEFT", col.x + 6 + inset, 0)
+				box:SetPoint("LEFT", row, "LEFT", col.x + 6, 0)
 			end
 		end
 	end
+	for _, row in ipairs(self.rows) do placeName(self, row, 0, self.icons) end
 end
 
 -- opts: columns = { { key, label, width, justify, sortable, defaultDesc, tooltip, stretch } }, rowH, icons (the
--- first column has an icon), cell(item, key) -> text, color, icon(item) -> texture, tooltip(tt, item),
+-- first column without checkboxes has an icon), indent(item) -> how far in the row's name starts, with any checkbox
+-- before it (an item without an icon then starts its name where the icon would be), cell(item, key) -> text, color, icon(item) -> texture, tooltip(tt, item),
 -- onClick(item, button, row) (row: the clicked row, to open an S.ContextMenu beside), onSort(key, desc), header(item) -> label when the item is a group header row,
 -- headerClicks (group header rows also get tooltip and onClick, to collapse a group or act on all of it),
 -- stickyHeaders (once a group's header scrolls off, the top row shows it over the group's rows),
 -- headerColor(item) -> color for a group header's label and the rule under it (S.colors' red, blue, green and
 -- yellow are there for this), or nil for the usual heading color and no rule,
+-- headerStatus(item) -> text on the right of a group header, collapsed(item) -> whether a group is folded, for an
+-- arrow before each group header's label (the caller leaves a folded group's rows out of the items),
 -- checked(item, key) -> true or false for the checkbox in a column marked check (nil: no box on that row; the
 -- column's checkTooltip shows on hovering a box), onCheck(item, key) when one is clicked,
 -- isSelected(item), plain (a bare list for inside a menu or popup: no well frame and no column headers),
@@ -1668,8 +1741,8 @@ function Table.New(parent, name, width, height, opts)
 		iconOf = opts.icon, tooltip = opts.tooltip, onClick = opts.onClick, onSort = opts.onSort, header = opts.header,
 		headerClicks = opts.headerClicks, stickyHeaders = opts.stickyHeaders, headerColor = opts.headerColor,
 		isSelected = opts.isSelected, plain = opts.plain, onMove = opts.onMove, checked = opts.checked,
-		onCheck = opts.onCheck, items = {}, width = width,
-		innerW = width - 2 * inset,
+		onCheck = opts.onCheck, indent = opts.indent, headerStatus = opts.headerStatus, collapsed = opts.collapsed,
+		items = {}, width = width, innerW = width - 2 * inset, nameCol = 1,
 		offset = 0, rows = {}, headers = {} }, { __index = Table })
 	local columns = {}
 	for i, def in ipairs(opts.columns) do
@@ -1679,6 +1752,7 @@ function Table.New(parent, name, width, height, opts)
 		columns[i] = col
 	end
 	self.columns = columns
+	while columns[self.nameCol].check and columns[self.nameCol + 1] do self.nameCol = self.nameCol + 1 end
 
 	self.frame = CreateFrame("Frame", name, parent)
 	self.frame:SetSize(width, height)
@@ -1728,9 +1802,7 @@ function Table.New(parent, name, width, height, opts)
 		end
 		if col.tooltip then
 			h:SetScript("OnEnter", function()
-				GameTooltip:SetOwner(h, "ANCHOR_TOP")
-				GameTooltip:SetText(col.tooltip, nil, nil, nil, nil, true)
-				GameTooltip:Show()
+				S.ShowTip(h, "ANCHOR_TOP", col.tooltip)
 			end)
 			h:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		end
@@ -1861,6 +1933,13 @@ function Table:Redraw()
 		end
 		local groupColor = header and self.headerColor and self.headerColor(item)
 		row.headerText:SetTextColor(unpack(groupColor or S.colors.heading))
+		if self.headerStatus then
+			row.headerStatus:SetText(header and self.headerStatus(item) or "")
+			if header then row.headerStatus:Show() else row.headerStatus:Hide() end
+		end
+		if self.collapsed then
+			if header then paintFold(row.fold, self.collapsed(item), groupColor or S.colors.heading) else row.fold:Hide() end
+		end
 		if self.headerColor then
 			if groupColor then
 				row.headerRule:SetVertexColor(unpack(groupColor))
@@ -1893,6 +1972,9 @@ function Table:Redraw()
 				local tex = self.iconOf and self.iconOf(item)
 				row.icon:SetTexture(tex)
 				if tex then row.icon:Show() else row.icon:Hide() end
+			end
+			if self.indent then
+				placeName(self, row, self.indent(item) or 0, self.icons and self.iconOf and self.iconOf(item))
 			end
 		end
 		if item then
@@ -2013,9 +2095,7 @@ local function listRow(self, parent)
 	row.remove:SetScript("OnClick", function() if row.onRemove then row.onRemove(row) end end)
 	row.remove:SetScript("OnEnter", function(b)
 		b.label:SetTextColor(unpack(S.colors.bad))
-		GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-		GameTooltip:SetText(row.removeTip or "Remove", nil, nil, nil, nil, true)
-		GameTooltip:Show()
+		S.ShowTip(b, "ANCHOR_RIGHT", row.removeTip or "Remove")
 	end)
 	row.remove:SetScript("OnLeave", function(b)
 		b.label:SetTextColor(unpack(S.colors.muted))
