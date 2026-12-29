@@ -1,4 +1,4 @@
--- Vendored from MaterialCraftUI v1.13.0-5-g1036cb5. Change it there, then run tools/sync_style.py.
+-- Vendored from MaterialCraftUI v1.13.0-7-g74a9e4d. Change it there, then run tools/sync_style.py.
 -- MIT License, Copyright (c) 2026 Expulsion: https://github.com/iExpulsion/MaterialCraftUI
 -- MaterialCraftUI: a flat dark style kit for WoW 3.3.5 addons on Material 3 color roles: one accent color, 1px
 -- borders, state layers and a few button kinds. Each addon ships its own copy, listed in its .toc, and reads it
@@ -1552,6 +1552,7 @@ local function newRow(self, i)
 		local fs = S.Text(row, "small")
 		fs:SetJustifyH(col.justify or "LEFT")
 		fs:SetHeight(self.rowH)
+		fs:SetWordWrap(false)
 		row.cells[c] = fs
 	end
 	-- a group header row: one label across the row on the header color, with its fold arrow before it and its status
