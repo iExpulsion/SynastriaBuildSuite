@@ -57,7 +57,7 @@ function API.IsShown()
 	return f ~= nil and f:IsShown() ~= nil
 end
 
--- For Synastria Companion, which has the same three. Since version 2.
+-- For Synastria Companion, which has these next three too. Since version 2.
 -- Joins its Shared Perks list with Build Suite's and returns the one table both then use, or nil if it's too early.
 function API.ShareMiscPerks(records)
 	return SBS.Perks.JoinShared(records)
@@ -71,6 +71,11 @@ end
 -- The affix list and the same by ID, if Build Suite has read them already.
 function API.AffixList()
 	return SBS.Affixes.List()
+end
+
+-- The abilities perks can grant (Data/Abilities.lua), which Companion also ships. Since version 2.
+function API.AbilityList()
+	return NS.AbilityData
 end
 
 function SBS:Print(fmt, ...)

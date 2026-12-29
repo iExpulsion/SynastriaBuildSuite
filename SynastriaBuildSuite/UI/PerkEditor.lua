@@ -12,10 +12,9 @@ local C = S.colors
 local Perks
 
 local PAD, GAP, CONTROL_H = S.PAD, S.GAP, S.CONTROL_H
--- the list column ends at LIST_W - 4 (its scroll bar's right edge); the detail pane starts PAD after it, the same
--- gap as between the gear doll or glyph sockets and their panes
-local LIST_W, TOOLBAR_H = 330, CONTROL_H + GAP
-local LIST_RIGHT = LIST_W - 4
+-- the detail pane starts PAD after the list, the same gap as between the gear doll or glyph sockets and their panes
+local LIST_W, TOOLBAR_H = 340, CONTROL_H + GAP
+local CHECK_W, RANK_W, STATUS_W, SET_INDENT = 28, 44, 98, 12
 local SEGMENTED_W = 2 * 80 - 1
 -- detail pane: the icon row, then the toggle row, then the sections
 local ICON_ROW, TOGGLE_Y = 36, PAD + 36 + PAD
@@ -95,16 +94,18 @@ local function rowStatus(id, entry, look)
 	elseif Perks.IsShared(id) and not Perks.IsChosen(id) and not Perks.Locked(PerkMgrPerks[id]) then
 		status = S.Hex(C.muted, "Not Chosen")
 	end
-	if entry and look.options[id] and not look.skipped[id] then status = status .. S.Hex(C.warn, ", Options Differ") end
+	if entry and look.options[id] and not look.skipped[id] and not look.activate[id] then
+		status = S.Hex(C.warn, "Options Differ")
+	end
 	return status
 end
 
--- The perk's name with the character's rank after it; unlearned perks show 0 in yellow.
-local function rowText(perk)
+-- The character's rank out of the perk's ranks, and its color: yellow at 0 for a perk that isn't learned.
+local function rankText(perk)
 	local rank, maxRank = GetPerkAcquired(perk.id), perk.levels and #perk.levels or 0
-	local text = rank and tostring(rank) or "0"
+	local text = tostring(rank or 0)
 	if maxRank > 0 then text = text .. "/" .. maxRank end
-	return perk.name .. "  " .. S.Hex(rank and C.muted or C.warn, text)
+	return text, rank and C.muted or C.warn
 end
 
 local function toggle(id)
@@ -123,26 +124,25 @@ local function selectPerk(id)
 	SBS.Window.Render()
 end
 
-local function rowTooltip(id)
-	return function(tt)
-		local perk = PerkMgrPerks[id]
-		tt:AddLine(perk.name, 1, 1, 1)
-		tt:AddLine(categoryName(perk.cat), 0.6, 0.6, 0.66)
-		local desc = Perks.Description(id, GetPerkAcquired(id) or 1)
-		if desc then tt:AddLine(desc, 1, 1, 1, true) end
-		tt:AddLine(Perks.IsShared(id) and "Check to add it to Shared Perks. Click the name for details and options."
-			or "Check to add it to the build. Click the name for details and options.", 0.6, 0.6, 0.66, true)
-		if Perks.IsShared(id) and not Perks.Locked(perk) and not Perks.IsChosen(id) then
-			tt:AddLine("Not chosen yet, so builds leave it as it is. To have them turn it off, check it, then uncheck it.",
-				0.6, 0.6, 0.66, true)
-		end
+local function perkTooltip(tt, perk)
+	local id, shared, locked = perk.id, Perks.IsShared(perk.id), Perks.Locked(perk)
+	tt:AddLine(perk.name, 1, 1, 1)
+	tt:AddLine(categoryName(perk.cat), 0.6, 0.6, 0.66)
+	local desc = Perks.Description(id, GetPerkAcquired(id) or 1)
+	if desc then tt:AddLine(desc, 1, 1, 1, true) end
+	tt:AddLine(locked and "This perk can't be activated or deactivated. Click for details."
+		or shared and "Check to add it to Shared Perks. Click the name for details and options."
+		or "Check to add it to the build. Click the name for details and options.", 0.6, 0.6, 0.66, true)
+	if shared and not locked and not Perks.IsChosen(id) then
+		tt:AddLine("Not chosen yet, so builds leave it as it is. To have them turn it off, check it, then uncheck it.",
+			0.6, 0.6, 0.66, true)
 	end
 end
 
 -- List ------------------------------------------------------------------------------------------------------
 
 local function visiblePerks(build, mask, look)
-	local byCat, first = {}, nil
+	local byCat = {}
 	for id, perk in pairs(PerkMgrPerks) do
 		local entry = entryFor(id)
 		local relevant = entry or look.deactivate[id] or id == state.selected
@@ -162,12 +162,8 @@ local function visiblePerks(build, mask, look)
 			return (a.name or ""):upper() < (b.name or ""):upper()
 		end)
 	end
-	for _, cat in ipairs(CATEGORY_ORDER) do
-		if byCat[cat] and not first then first = byCat[cat][1].id end
-	end
-	return byCat, first
+	return byCat
 end
-
 
 local function categoryStatus(build, cat, mask)
 	local count = cat == Perks.SHARED_CAT and Perks.SharedCount() or Perks.CategoryCount(build, cat, mask)
@@ -199,11 +195,31 @@ end
 
 local SET_NOTE = "Counts the set's perks in this build, plus locked ones your character has."
 
-local function setTooltip(set)
-	return function(tt)
-		tt:AddLine(set.name, 1, 1, 1)
-		for _, b in ipairs(Perks.SetBonuses(set, inSet)) do tt:AddLine(b.text, 1, 1, 1, true) end
-		tt:AddLine(SET_NOTE, 0.6, 0.6, 0.66, true)
+local function setTooltip(tt, set)
+	tt:AddLine(set.name, 1, 1, 1)
+	for _, b in ipairs(Perks.SetBonuses(set, inSet)) do tt:AddLine(b.text, 1, 1, 1, true) end
+	tt:AddLine(SET_NOTE, 0.6, 0.6, 0.66, true)
+end
+
+-- Collapsed categories are saved; searching shows every one open, so a match is never hidden.
+local function collapsed(cat)
+	return state.search == "" and (SBS.db.perksCollapsed or {})[cat] == true
+end
+
+local function toggleCollapsed(cat)
+	if state.search == "" then
+		SBS.db.perksCollapsed = SBS.db.perksCollapsed or {}
+		SBS.db.perksCollapsed[cat] = not SBS.db.perksCollapsed[cat] or nil
+		SBS.Window.Render()
+	end
+end
+
+local function categoryTooltip(tt, cat)
+	tt:AddLine(categoryName(cat), 1, 1, 1)
+	tt:AddLine(cat == Perks.SHARED_CAT and "Misc perks every build applies. Not included in exports."
+		or "Perks in this build, and how many can be on at once.", 0.8, 0.8, 0.8, true)
+	if state.search == "" then
+		tt:AddLine(collapsed(cat) and "Click to expand." or "Click to collapse.", 0.6, 0.6, 0.66)
 	end
 end
 
@@ -227,50 +243,70 @@ local function groupBySet(perks)
 	return groups
 end
 
-local function renderList(build, mask, look)
-	local list = panel.list
-	local byCat, first = visiblePerks(build, mask, look)
-	if not (state.selected and PerkMgrPerks[state.selected]) then state.selected = first end
-	list:Begin()
+-- The list's rows: { cat, counts } for a category's heading, { set, counts } for a set's row, and { perk, entry,
+-- status, indent } for a perk. The second return is the first perk listed.
+local function listItems(build, mask, look)
+	local items, first = {}, nil
+	local byCat = visiblePerks(build, mask, look)
 	for _, cat in ipairs(CATEGORY_ORDER) do
-		local perks = byCat[cat]
-		if perks then
-			list:Add({ text = categoryName(cat), header = true, color = categoryColor(cat), status = categoryStatus(build, cat, mask),
-				tooltip = function(tt)
-					tt:AddLine(categoryName(cat), 1, 1, 1)
-					tt:AddLine(cat == Perks.SHARED_CAT
-						and "Misc perks every build applies. Not included in exports."
-						or "Perks in this build, and how many can be on at once.", 0.8, 0.8, 0.8, true)
-				end })
-			for _, group in ipairs(groupBySet(perks)) do
-				local set = group.set
-				if set then
-					list:Add({ text = S.Hex(C.set, set.name), indent = 4, status = setStatus(set), tooltip = setTooltip(set) })
-				end
-				for _, perk in ipairs(group.perks) do
-					local id = perk.id
-					local entry = entryFor(id)
-					local locked = Perks.Locked(perk)
-					list:Add({
-						text = rowText(perk), icon = spellIcon(perk.icon), indent = set and 16 or 4,
-						check = entry ~= nil, checkEnabled = not locked,
-						checkTooltip = locked and "This perk can't be activated or deactivated." or nil,
-						onCheck = function() toggle(id) end,
-						status = rowStatus(id, entry, look),
-						selected = id == state.selected,
-						onClick = function() selectPerk(id) end,
-						tooltip = rowTooltip(id),
-					})
-				end
+		local groups = groupBySet(byCat[cat] or {})
+		if groups[1] then
+			first = first or groups[1].perks[1].id
+			items[#items + 1] = { cat = cat, counts = categoryStatus(build, cat, mask) }
+		end
+		for _, group in ipairs(collapsed(cat) and {} or groups) do
+			local set = group.set
+			if set then items[#items + 1] = { set = set, counts = setStatus(set) } end
+			for _, perk in ipairs(group.perks) do
+				local entry = entryFor(perk.id)
+				items[#items + 1] = { perk = perk, entry = entry, status = rowStatus(perk.id, entry, look),
+					indent = set and SET_INDENT or 0 }
 			end
 		end
 	end
-	if list.count == 0 then
-		list:Add({ text = S.Hex(C.muted, state.search ~= "" and "No Perks Match"
-			or build.sharedOnly and "No Misc Perks to Show"
-			or "No Perks Yet: Show All Perks to Add Some") })
+	return items, first
+end
+
+local function cell(item, key)
+	local text, color
+	if item.set then
+		if key == "name" then text, color = item.set.name, C.set elseif key == "status" then text = item.counts end
+	elseif key == "name" then
+		text, color = item.perk.name, GetPerkAcquired(item.perk.id) and C.text or C.muted
+	elseif key == "rank" then
+		text, color = rankText(item.perk)
+	elseif key == "status" then
+		text = item.status
 	end
-	list:End()
+	return text, color
+end
+
+local function checked(item)
+	local on
+	if item.perk and not Perks.Locked(item.perk) then on = item.entry ~= nil end
+	return on
+end
+
+local function rowTooltip(tt, item)
+	if item.cat then categoryTooltip(tt, item.cat)
+	elseif item.set then setTooltip(tt, item.set)
+	else perkTooltip(tt, item.perk) end
+end
+
+local function rowClick(item)
+	if item.cat then toggleCollapsed(item.cat) elseif item.perk then selectPerk(item.perk.id) end
+end
+
+-- The list goes back to its top for another build, filter or search, and stays put otherwise.
+local shownFor = {}
+
+local function renderList(build, mask, look)
+	local items, first = listItems(build, mask, look)
+	if not (state.selected and PerkMgrPerks[state.selected]) then state.selected = first end
+	local same = shownFor.build == build and shownFor.filter == state.filter and shownFor.search == state.search
+	shownFor.build, shownFor.filter, shownFor.search = build, state.filter, state.search
+	panel.list:SetItems(items, state.search ~= "" and "No Perks Match" or build.sharedOnly and "No Misc Perks to Show"
+		or "No Perks Yet: Show All Perks to Add Some", same)
 end
 
 -- Detail pane -----------------------------------------------------------------------------------------------
@@ -357,8 +393,8 @@ local function renderDetail(build, mask, look)
 		local rank, maxRank = GetPerkAcquired(id), perk.levels and #perk.levels or 0
 		d.icon:SetTexture(spellIcon(perk.icon))
 		d.name:SetText(perk.name)
-		d.sub:SetText(categoryName(perk.cat) .. "   " .. (rank and ("Rank %d/%d on Your Character"):format(rank, maxRank)
-			or S.Hex(C.warn, "Not Learned on Your Character")))
+		d.sub:SetText(categoryName(perk.cat) .. "   " .. (rank and ("Rank %d/%d"):format(rank, maxRank)
+			or S.Hex(C.warn, "Not Learned")))
 
 		local locked = Perks.Locked(perk)
 		if shared then
@@ -371,8 +407,7 @@ local function renderDetail(build, mask, look)
 		d.toggle.tooltipText = locked and "This perk can't be activated or deactivated."
 			or shared and "Misc perks go in Shared Perks, which every build applies." or nil
 		local onChar = GetPerkActive(id)
-		d.state:SetText(rowStatus(id, entry, look) or look.off and "" or (onChar and S.Hex(C.muted, "Active on Your Character")
-			or S.Hex(C.muted, "Inactive on Your Character")))
+		d.state:SetText(rowStatus(id, entry, look) or look.off and "" or S.Hex(C.muted, onChar and "Active Now" or "Inactive Now"))
 
 		local y = SECTIONS_Y
 		local function header(fs, text)
@@ -506,10 +541,10 @@ local function renderToolbar()
 	panel.search:ClearAllPoints()
 	if shared then
 		panel.search:SetPoint("TOPLEFT", 0, 0)
-		panel.search:SetWidth(LIST_RIGHT)
+		panel.search:SetWidth(LIST_W)
 	else
 		panel.search:SetPoint("LEFT", panel.showAll, "RIGHT", GAP, 0)
-		panel.search:SetWidth(LIST_RIGHT - SEGMENTED_W - GAP)
+		panel.search:SetWidth(LIST_W - SEGMENTED_W - GAP)
 	end
 end
 
@@ -547,9 +582,7 @@ function Editor.Render(build)
 		renderDetail(build, mask, look)
 		text = summary(look)
 	else
-		panel.list:Begin()
-		panel.list:Add({ text = S.Hex(C.muted, "Perk Data Hasn't Arrived from the Server Yet") })
-		panel.list:End()
+		panel.list:SetItems({}, "Perk Data Hasn't Arrived from the Server Yet")
 		state.selected = nil
 		renderDetail(build, 0, nil)
 	end
@@ -621,18 +654,37 @@ function Editor.Create(parent, width, height)
 		SBS.Window.Render()
 	end, "Show every perk the build's classes can use.")
 	panel.showAll:SetPoint("LEFT", panel.showBuild, "RIGHT", -1, 0)
-	panel.search = S.Input(panel, "SynastriaBuildSuitePerkSearch", LIST_RIGHT - SEGMENTED_W - GAP, "Search Perks", 40)
+	panel.search = S.Input(panel, "SynastriaBuildSuitePerkSearch", LIST_W - SEGMENTED_W - GAP, "Search Perks", 40)
 	panel.search:SetPoint("LEFT", panel.showAll, "RIGHT", GAP, 0)
 	panel.search:HookScript("OnTextChanged", function(self)
 		state.search = self:GetText():lower()
 		SBS.Window.Render()
 	end)
 
-	panel.list = S.List.New(panel, "SynastriaBuildSuitePerkList", LIST_W - 14, height - TOOLBAR_H, nil, 14)
-	panel.list:SetSticky()
-	panel.list.scroll:SetPoint("TOPLEFT", 0, -TOOLBAR_H)
+	-- Companion's perk list, with a checkbox for the build in front
+	panel.list = S.Table.New(panel, "SynastriaBuildSuitePerkList", LIST_W, height - TOOLBAR_H, {
+		columns = {
+			{ key = "in", label = "", width = CHECK_W, sortable = false, check = true },
+			{ key = "name", label = "Perk", width = 180, stretch = true, sortable = false },
+			{ key = "rank", label = "Rank", width = RANK_W, justify = "RIGHT", sortable = false },
+			{ key = "status", label = "Status", width = STATUS_W, justify = "RIGHT", sortable = false },
+		},
+		rowH = 20, icons = true, cell = cell,
+		icon = function(item) return item.perk and spellIcon(item.perk.icon) end,
+		indent = function(item) return item.indent end,
+		header = function(item) return item.cat and categoryName(item.cat) end, headerClicks = true, stickyHeaders = true,
+		headerColor = function(item) return categoryColor(item.cat) end,
+		headerStatus = function(item) return item.counts end,
+		collapsed = function(item) return collapsed(item.cat) end,
+		checked = checked,
+		onCheck = function(item) toggle(item.perk.id) end,
+		isSelected = function(item) return item.perk ~= nil and item.perk.id == state.selected end,
+		tooltip = rowTooltip,
+		onClick = rowClick,
+	})
+	panel.list.frame:SetPoint("TOPLEFT", 0, -TOOLBAR_H)
 
-	panel.detail = createDetail(width - LIST_RIGHT - PAD, height)
-	panel.detail:SetPoint("TOPLEFT", LIST_RIGHT + PAD, 0)
+	panel.detail = createDetail(width - LIST_W - PAD, height)
+	panel.detail:SetPoint("TOPLEFT", LIST_W + PAD, 0)
 	return panel
 end
