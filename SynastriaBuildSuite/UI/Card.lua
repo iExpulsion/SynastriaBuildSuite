@@ -10,13 +10,17 @@ local S = SBS.Style
 local C = S.colors
 
 local PAD = S.PAD
-local PERK_W, TALENT_W, GEAR_W, COL_GAP = 250, 328, 250, 20
-local W = PAD + PERK_W + COL_GAP + TALENT_W + COL_GAP + GEAR_W + PAD
+-- a full card is as wide as talents, gear and affixes side by side, which is also four perk columns
+local TALENT_W, GEAR_W, AFFIX_W, NOTES_W, COL_GAP = 328, 250, 250, 328, 20
+local PERK_COLUMNS, DETAIL_COLUMNS, PERK_W, ASPECT_W = 4, 3, 202, 110
+local W = PAD + TALENT_W + COL_GAP + GEAR_W + COL_GAP + AFFIX_W + PAD
 local CLOSE_W = 56
-local HEADER_H = PAD + 18 + 4 + 12 + PAD
+local CLASS_ICON = 34
+local HEADER_H = PAD + CLASS_ICON + PAD
 local SECTION_H, LINE_H, SMALL_H, BLOCK_GAP = 22, 16, 13, 14
-local GEAR_ROW, GEAR_ICON, GLYPH_ICON = 22, 18, 16
-local TREE_HEAD = 20
+local GEAR_ROW, GEAR_ICON, GLYPH_ICON, PERK_ROW = 22, 18, 16, 20
+local TREE_HEAD, AFFIX_ROW, AFFIX_NUMBER_W = 20, 20, 16
+local CLASS_ICONS = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 local frame, current
@@ -121,8 +125,8 @@ local function icon(x, y, size, texture, tip, border, dim, rank)
 end
 
 -- A section title with an optional note on its right, over a rule. Returns the y below it.
-local function heading(x, y, width, label, note)
-	text(x, y, "normal", C.heading, width, label)
+local function heading(x, y, width, label, note, color)
+	text(x, y, "normal", color or C.heading, width, label)
 	if note then text(x, y + 1, "small", C.muted, width, note, "RIGHT") end
 	rule(x, y + 16, width)
 	return y + SECTION_H
@@ -187,10 +191,14 @@ local function perkTip(row)
 	end
 end
 
-local function categoryLabel(cat, count)
-	local limit = cat >= 15 and cat <= 18 and GetPerkLimit and GetPerkLimit(SBS.Perks.LimitIndex(cat))
-	local tally = limit and limit > 0 and ("%d/%d"):format(count, limit) or tostring(count)
-	return ("%s  %s"):format(SBS.PerkEditor.CategoryName(cat), S.Hex(C.muted, tally))
+-- Offensive, Defensive, Support and Utility, which have limits of their own.
+local function isGeneral(cat)
+	return cat >= 15 and cat <= 18
+end
+
+local function categoryTally(cat, count)
+	local limit = isGeneral(cat) and GetPerkLimit and GetPerkLimit(SBS.Perks.LimitIndex(cat))
+	return limit and limit > 0 and ("%d/%d"):format(count, limit) or tostring(count)
 end
 
 -- Only the build's own perks count: the viewer's would change the card.
@@ -205,39 +213,42 @@ local function setTip(set, has)
 	end
 end
 
-local function drawPerk(row, x, y, indent, mask)
-	local left = x + 8 + indent
-	text(left, y, "normal", C.text, x + PERK_W - left, row.name)
-	local rowH = LINE_H
-	for _, line in ipairs(perkChoices(row.entry, mask, x + PERK_W - left - 8)) do
-		text(left + 8, y + rowH - 1, "small", C.muted, x + PERK_W - left - 8, line)
+-- A perk's icon and name, with its choices under the name. Returns the height used.
+local function drawPerk(row, x, y, width, mask)
+	local left = GLYPH_ICON + 6
+	icon(x, y, GLYPH_ICON, spellIcon(row.perk and row.perk.icon), perkTip(row))
+	text(x + left, y + 1, "normal", C.text, width - left, row.name)
+	local rowH = PERK_ROW
+	for _, line in ipairs(perkChoices(row.entry, mask, width - left)) do
+		text(x + left, y + rowH - 3, "small", C.muted, width - left, line)
 		rowH = rowH + SMALL_H
 	end
-	hot(x, y, PERK_W, rowH, perkTip(row))
-	return y + rowH
+	hot(x + GLYPH_ICON, y, width - GLYPH_ICON, rowH, perkTip(row))
+	return rowH
 end
 
-local function drawPerks(build, x, y)
+-- A category's perks under their sets, side by side where the width has room. A set's perks are indented, so the ones
+-- after them don't look like part of it.
+local function drawCategory(build, cat, list, x, y, width)
 	local Editor, has = SBS.PerkEditor, inBuild(build)
-	local groups = perkGroups(build)
 	local mask = SBS.Perks.ClassMask(build.classes and #build.classes > 0 and build.classes or SBS:PlayerClasses())
-	y = heading(x, y, PERK_W, "Perks", S.Count(#(build.perks or {}), "Perk"))
-	for _, cat in ipairs(Editor.CATEGORY_ORDER) do
-		local list = groups[cat]
-		if list then
-			text(x, y, "small", Editor.CategoryColor(cat) or C.heading, PERK_W, categoryLabel(cat, #list))
+	y = heading(x, y, width, Editor.CategoryName(cat), categoryTally(cat, #list), Editor.CategoryColor(cat))
+	for _, group in ipairs(Editor.GroupBySet(list)) do
+		local set, indent = group.set, group.set and 8 or 0
+		if set then
+			local count, total = SBS.Perks.SetCount(set, has)
+			text(x, y, "small", C.set, width, ("%s  %s"):format(set.name, S.Hex(C.muted, ("%d/%d"):format(count, total))))
+			hot(x, y, width, LINE_H, setTip(set, has))
 			y = y + LINE_H
-			for _, group in ipairs(Editor.GroupBySet(list)) do
-				local set = group.set
-				if set then
-					local count, total = SBS.Perks.SetCount(set, has)
-					text(x + 8, y, "small", C.set, PERK_W - 8, ("%s  %s"):format(set.name, S.Hex(C.muted, ("%d/%d"):format(count, total))))
-					hot(x, y, PERK_W, LINE_H, setTip(set, has))
-					y = y + LINE_H
-				end
-				for _, row in ipairs(group.perks) do y = drawPerk(row, x, y, set and 8 or 0, mask) end
+		end
+		local across = math.max(1, math.floor((width + PAD) / (PERK_W + PAD)))
+		local cellW = math.floor((width - indent - (across - 1) * PAD) / across)
+		for first = 1, #group.perks, across do
+			local rowH = 0
+			for i = first, math.min(first + across - 1, #group.perks) do
+				rowH = math.max(rowH, drawPerk(group.perks[i], x + indent + (i - first) * (cellW + PAD), y, cellW, mask))
 			end
-			y = y + 4
+			y = y + rowH
 		end
 	end
 	return y
@@ -264,21 +275,40 @@ local function aspectTip(a)
 	end
 end
 
-local function drawPetAspects(build, x, y)
-	local chosen, limit = petAspects(build)
-	if #chosen > 0 then
-		y = heading(x, y + BLOCK_GAP - 4, PERK_W, "Pet Aspects", ("%d / %d"):format(#chosen, limit))
-		local half = math.floor((PERK_W - PAD) / 2)
-		for i, a in ipairs(chosen) do
-			local ax, ay = x + (i - 1) % 2 * (half + PAD), y + math.floor((i - 1) / 2) * (GLYPH_ICON + 4)
-			local name = (GetSpellInfo(a.spell) or "Aspect " .. a.spell):gsub("^Aspect: ", "")
-			icon(ax, ay, GLYPH_ICON, spellIcon(a.spell), aspectTip(a))
-			text(ax + GLYPH_ICON + 6, ay + 2, "small", C.text, half - GLYPH_ICON - 6, name)
-			hot(ax + GLYPH_ICON, ay, half - GLYPH_ICON, GLYPH_ICON, aspectTip(a))
-		end
-		y = y + math.ceil(#chosen / 2) * (GLYPH_ICON + 4)
+local function drawPetAspects(chosen, limit, x, y, width)
+	y = heading(x, y, width, "Pet Aspects", ("%d / %d"):format(#chosen, limit))
+	local across = math.max(1, math.min(2, math.floor((width + PAD) / (ASPECT_W + PAD))))
+	local cellW = math.floor((width - (across - 1) * PAD) / across)
+	for i, a in ipairs(chosen) do
+		local ax, ay = x + (i - 1) % across * (cellW + PAD), y + math.floor((i - 1) / across) * PERK_ROW
+		local name = (GetSpellInfo(a.spell) or "Aspect " .. a.spell):gsub("^Aspect: ", "")
+		icon(ax, ay, GLYPH_ICON, spellIcon(a.spell), aspectTip(a))
+		text(ax + GLYPH_ICON + 6, ay + 1, "normal", C.text, cellW - GLYPH_ICON - 6, name)
+		hot(ax + GLYPH_ICON, ay, cellW - GLYPH_ICON, GLYPH_ICON, aspectTip(a))
 	end
-	return y
+	return y + math.ceil(#chosen / across) * PERK_ROW
+end
+
+-- The functions that draw a column of perks each: the general categories, then the class's and any others with the pet
+-- aspects after them.
+local function perkColumns(build)
+	local groups, general, rest = perkGroups(build), {}, {}
+	for _, cat in ipairs(SBS.PerkEditor.CATEGORY_ORDER) do
+		local list = groups[cat]
+		if list then
+			table.insert(isGeneral(cat) and general or rest, function(x, y, width) return drawCategory(build, cat, list, x, y, width) end)
+		end
+	end
+	local chosen, limit = petAspects(build)
+	if #chosen > 0 then rest[#rest + 1] = function(x, y, width) return drawPetAspects(chosen, limit, x, y, width) end end
+	return general, rest
+end
+
+local function addRows(rows, columns)
+	for i, draw in ipairs(columns) do
+		if (i - 1) % PERK_COLUMNS == 0 then rows[#rows + 1] = {} end
+		table.insert(rows[#rows], draw)
+	end
 end
 
 -- Talents ----------------------------------------------------------------------------------------------------
@@ -329,8 +359,7 @@ local function drawTrees(class, trees, x, y, cell)
 		local tx = x + (tab - 1) * (treeW + gap)
 		local ranks = trees[tab] or {}
 		local points = Calc.TreePoints(ranks)
-		icon(tx, y, 14, tree.icon)
-		text(tx + 18, y + 1, "small", points > 0 and C.text or C.muted, treeW - 18, tree.name)
+		text(tx + 2, y + 1, "small", points > 0 and C.text or C.muted, treeW - 6 - S.TextWidth(tostring(points), "small"), tree.name)
 		text(tx, y + 1, "small", points > 0 and C.accent or C.muted, treeW, points, "RIGHT")
 		for i, t in ipairs(tree.talents) do
 			local rank, max = ranks[i] or 0, #t[3]
@@ -346,9 +375,8 @@ local function drawTalents(build, x, y)
 	local classes = talentClasses(build)
 	if #classes > 0 then
 		local single = #classes == 1
-		local note = single and (SBS.Window.ClassText({ classes[1] }) .. "  " .. talentSplit(classes[1], build.talents[classes[1]])) or nil
-		y = heading(x, y, TALENT_W, "Talents", note)
-		local cell = single and 26 or 22
+		y = heading(x, y, TALENT_W, "Talents", single and talentSplit(classes[1], build.talents[classes[1]]) or nil)
+		local cell = single and 26 or 24
 		for _, class in ipairs(classes) do
 			local trees = build.talents[class]
 			if not single then
@@ -412,131 +440,149 @@ end
 
 -- Gear, affixes and notes ------------------------------------------------------------------------------------
 
-local function drawGear(build, x, y)
-	local count = 0
-	for _ in pairs(build.gear or {}) do count = count + 1 end
-	if count > 0 then
-		y = heading(x, y, GEAR_W, "Gear")
-		for slot = 1, 18 do
-			local items = build.gear[slot]
-			local id = items and items[1]
-			if id then
-				local name, _, quality, _, _, _, _, _, _, texture = SBS.ItemInfo(id)
-				local alts = #items - 1
-				icon(x, y, GEAR_ICON, texture or GetItemIcon(id), itemTip(id))
-				text(x + GEAR_ICON + 6, y + 3, "normal", S.QualityColor(quality), GEAR_W - GEAR_ICON - 6 - (alts > 0 and 44 or 0),
-					name or ("Item " .. id))
-				if alts > 0 then text(x, y + 4, "small", C.muted, GEAR_W, "+" .. S.Count(alts, "Alt"), "RIGHT") end
-				hot(x + GEAR_ICON, y, GEAR_W - GEAR_ICON, GEAR_ICON, itemTip(id))
-				y = y + GEAR_ROW
-			end
+local function drawGear(build, x, y, width)
+	y = heading(x, y, width, "Gear")
+	for slot = 1, 18 do
+		local items = build.gear[slot]
+		local id = items and items[1]
+		if id then
+			local name, _, quality, _, _, _, _, _, _, texture = SBS.ItemInfo(id)
+			local alts = #items - 1
+			icon(x, y, GEAR_ICON, texture or GetItemIcon(id), itemTip(id))
+			text(x + GEAR_ICON + 6, y + 3, "normal", S.QualityColor(quality), width - GEAR_ICON - 6 - (alts > 0 and 44 or 0),
+				name or ("Item " .. id))
+			if alts > 0 then text(x, y + 4, "small", C.muted, width, "+" .. S.Count(alts, "Alt"), "RIGHT") end
+			hot(x + GEAR_ICON, y, width - GEAR_ICON, GEAR_ICON, itemTip(id))
+			y = y + GEAR_ROW
 		end
-		y = y + BLOCK_GAP - 4
 	end
 	return y
 end
 
 local function drawAffixes(build, x, y, width)
-	local order = build.affixes or {}
-	if #order > 0 then
-		y = heading(x, y, width, "Affix Priority")
-		local perColumn = math.ceil(#order / 2)
-		local half = math.floor((width - PAD) / 2)
-		for i, id in ipairs(order) do
-			local column = i > perColumn and 1 or 0
-			local row = (i - 1) % perColumn
-			text(x + column * (half + PAD), y + row * (SMALL_H + 2), "small", C.text, half,
-				S.Hex(C.muted, i .. ".") .. " " .. SBS.Affixes.Name(id))
-		end
-		y = y + perColumn * (SMALL_H + 2) + BLOCK_GAP
+	y = heading(x, y, width, "Affix Priority")
+	for i, id in ipairs(build.affixes) do
+		text(x, y + 3, "small", C.muted, AFFIX_NUMBER_W, i .. ".", "RIGHT")
+		text(x + AFFIX_NUMBER_W + 6, y + 3, "small", C.text, width - AFFIX_NUMBER_W - 6, SBS.Affixes.Name(id))
+		y = y + AFFIX_ROW
 	end
 	return y
 end
 
-local function drawNotes(build, x, y, width)
-	local notes = (build.notes or ""):gsub("^%s+", ""):gsub("%s+$", "")
-	if notes ~= "" then
-		y = heading(x, y, width, "Notes")
-		frame.notes:ClearAllPoints()
-		frame.notes:SetPoint("TOPLEFT", frame.body, "TOPLEFT", x, -y)
-		frame.notes:SetWidth(width)
-		frame.notes:SetText(notes)
-		frame.notes:Show()
-		y = y + frame.notes:Measure() + BLOCK_GAP
-	else
-		frame.notes:Hide()
-	end
-	return y
+local function drawNotes(notes, x, y, width)
+	y = heading(x, y, width, "Notes")
+	frame.notes:ClearAllPoints()
+	frame.notes:SetPoint("TOPLEFT", frame.body, "TOPLEFT", x, -y)
+	frame.notes:SetWidth(width)
+	frame.notes:SetText(notes)
+	frame.notes:Show()
+	return y + frame.notes:Measure()
 end
 
 -- Window -----------------------------------------------------------------------------------------------------
 
+-- The class icons, name and what's in the build. Returns the width it needs, with the brand and Close button beside it.
+local function drawHeader(build)
+	local left, seen, shown = 0, {}, 0
+	for _, class in ipairs(build.classes or {}) do
+		local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
+		if coords and not seen[class] then
+			shown = shown + 1
+			local tex = frame.classIcons[shown] or frame:CreateTexture(nil, "ARTWORK")
+			frame.classIcons[shown] = tex
+			tex:SetTexture(CLASS_ICONS)
+			tex:SetTexCoord(unpack(coords))
+			tex:SetSize(CLASS_ICON, CLASS_ICON)
+			tex:ClearAllPoints()
+			tex:SetPoint("TOPLEFT", frame.edge + PAD + left, -(frame.edge + PAD))
+			tex:Show()
+			left = left + CLASS_ICON + S.GAP
+		end
+		seen[class] = true
+	end
+	for i = shown + 1, #frame.classIcons do frame.classIcons[i]:Hide() end
+	frame.title:ClearAllPoints()
+	frame.title:SetPoint("TOPLEFT", frame.edge + PAD + left, -(frame.edge + PAD))
+	frame.title:SetText(build.name)
+
+	local parts = { build.classes and #build.classes > 0 and SBS.Window.ClassText(build.classes) or S.Hex(C.muted, "No Class") }
+	local spec, talents, perks = build.spec or "", talentClasses(build), #(build.perks or {})
+	if spec ~= "" and spec ~= build.name then parts[#parts + 1] = S.Hex(C.muted, "Spec: ") .. spec end
+	if #talents == 1 then parts[#parts + 1] = S.Hex(C.muted, talentSplit(talents[1], build.talents[talents[1]])) end
+	if perks > 0 then parts[#parts + 1] = S.Hex(C.muted, S.Count(perks, "Perk")) end
+	frame.sub:SetText(table.concat(parts, "   "))
+	return left + math.max(frame.title:GetStringWidth() or 0, frame.sub:GetStringWidth() or 0)
+		+ (frame.brand:GetStringWidth() or 0) + CLOSE_W + 3 * S.GAP
+end
+
+-- The bottom row's columns that have something in them, as { width, draw }.
+local function detailColumns(build)
+	local columns = {}
+	local hasTalents = #talentClasses(build) > 0
+	if hasTalents or #glyphClasses(build) > 0 then
+		columns[1] = { width = TALENT_W, draw = function(x, y)
+			return drawGlyphs(build, x, hasTalents and drawTalents(build, x, y) + BLOCK_GAP - 6 or y)
+		end }
+	end
+	if next(build.gear or {}) then
+		columns[#columns + 1] = { width = GEAR_W, stretch = true, draw = function(x, y, width) return drawGear(build, x, y, width) end }
+	end
+	if #(build.affixes or {}) > 0 then
+		columns[#columns + 1] = { width = AFFIX_W, stretch = true, draw = function(x, y, width) return drawAffixes(build, x, y, width) end }
+	end
+	return columns
+end
+
+local function rowWidth(columns, width)
+	local total = (#columns - 1) * COL_GAP
+	for _, col in ipairs(columns) do total = total + (width or col.width) end
+	return total
+end
+
+-- Rows from the top: perks, then talents, gear and affixes side by side, then notes. Class perks and pet aspects go
+-- beside the talents when gear or affixes leave room there. Only what the build has is drawn, and the card is as wide
+-- as its widest row.
 function Card.Render()
 	local build = current
 	releaseAll()
-	frame.title:SetText(build.name)
-	local who = build.classes and #build.classes > 0 and SBS.Window.ClassText(build.classes) or S.Hex(C.muted, "No Class")
-	local spec = build.spec or ""
-	frame.sub:SetText(spec ~= "" and spec ~= build.name and (who .. S.Hex(C.muted, "   Spec: ") .. spec) or who)
-
-	-- Only columns with something in them are drawn, left to right, and the card is as wide as they are.
-	local hasPerks = #(build.perks or {}) > 0
-	local hasTalents = #talentClasses(build) > 0 or #glyphClasses(build) > 0
-	local gearCount = 0
-	for _ in pairs(build.gear or {}) do gearCount = gearCount + 1 end
-	local hasGear = gearCount > 0
-	local notes = (build.notes or ""):gsub("^%s+", ""):gsub("%s+$", "")
-	local hasExtras = #(build.affixes or {}) > 0 or notes ~= ""
-
-	local x, bottom, columns = 0, 0, {}
-	local function column(width)
-		local col = { x = x, width = width, y = 0 }
-		columns[#columns + 1] = col
-		x = x + width + COL_GAP
-		return col
-	end
-	if hasPerks then
-		local col = column(PERK_W)
-		col.y = drawPetAspects(build, col.x, drawPerks(build, col.x, 0))
-		bottom = col.y
-	end
-	-- affixes and notes go under whichever right-hand column ends higher, or in a column of their own
-	local sides = {}
-	if hasTalents then
-		local col = column(TALENT_W)
-		col.y = drawGlyphs(build, col.x, drawTalents(build, col.x, 0) + BLOCK_GAP - 6)
-		sides[#sides + 1] = col
-	end
-	if hasGear then
-		local col = column(GEAR_W)
-		col.y = drawGear(build, col.x, 0)
-		sides[#sides + 1] = col
-	end
-	if hasExtras and #sides == 0 then sides[1] = column(GEAR_W) end
-	local function place(draw)
-		local best = sides[1]
-		for _, col in ipairs(sides) do
-			if col.y < best.y then best = col end
-		end
-		local start = best.y > 0 and best.y + BLOCK_GAP or 0
-		best.y = draw(build, best.x, start, best.width) - BLOCK_GAP
-	end
-	if hasExtras then
-		place(drawAffixes)
-		place(drawNotes)
+	frame.notes:Hide()
+	local perks, details = {}, detailColumns(build)
+	local general, rest = perkColumns(build)
+	addRows(perks, general)
+	if #details > 0 and not details[1].stretch and #details + #rest <= DETAIL_COLUMNS then
+		for i, draw in ipairs(rest) do table.insert(details, i + 1, { width = GEAR_W, stretch = true, draw = draw }) end
 	else
-		frame.notes:Hide()
+		addRows(perks, rest)
 	end
-	for _, col in ipairs(columns) do bottom = math.max(bottom, col.y) end
-	if #columns == 0 then
-		text(0, 0, "small", C.muted, PERK_W, "Nothing to Show")
-		bottom = LINE_H
+	local notes = (build.notes or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local bodyW = math.max(drawHeader(build), rowWidth(details), notes ~= "" and NOTES_W or 0)
+	for _, columns in ipairs(perks) do bodyW = math.max(bodyW, rowWidth(columns, PERK_W)) end
+	bodyW = math.ceil(bodyW)
+
+	local y = 0
+	for _, columns in ipairs(perks) do
+		local width, bottom = math.floor((bodyW - (#columns - 1) * COL_GAP) / #columns), y
+		for i, draw in ipairs(columns) do bottom = math.max(bottom, draw((i - 1) * (width + COL_GAP), y, width)) end
+		y = bottom + BLOCK_GAP
 	end
 
-	-- never narrower than the header's title, brand and Close button side by side
-	local header = (frame.title:GetStringWidth() or 0) + (frame.brand:GetStringWidth() or 0) + CLOSE_W + 3 * S.GAP
-	local bodyW = math.ceil(math.max(x - COL_GAP, header, (frame.sub:GetStringWidth() or 0)))
-	local bodyH = math.ceil(bottom)
+	-- spare width goes to the first column that can use it, since the talent trees keep their size
+	local x, bottom, spare = 0, y, bodyW - rowWidth(details)
+	for _, col in ipairs(details) do
+		local width = col.width
+		if col.stretch then width, spare = width + spare, 0 end
+		bottom = math.max(bottom, col.draw(x, y, width))
+		x = x + width + COL_GAP
+	end
+	if #details > 0 then y = bottom + BLOCK_GAP end
+
+	if notes ~= "" then y = drawNotes(notes, 0, y, bodyW) + BLOCK_GAP end
+	if y == 0 then
+		text(0, 0, "small", C.muted, bodyW, "Nothing to Show")
+		y = LINE_H + BLOCK_GAP
+	end
+
+	local bodyH = math.ceil(y - BLOCK_GAP)
 	frame.body:SetSize(bodyW, bodyH)
 	frame:SetSize(2 * frame.edge + PAD + bodyW + PAD, 2 * frame.edge + HEADER_H + PAD + bodyH + PAD)
 end
@@ -584,9 +630,9 @@ function Card.Create()
 	tinsert(UISpecialFrames, "SynastriaBuildSuiteCard")
 	f:Hide()
 
-	local left, top = edge + PAD, edge + PAD
+	local left = edge + PAD
+	f.classIcons = {}
 	f.title = S.Text(f, "large")
-	f.title:SetPoint("TOPLEFT", left, -top)
 	f.sub = S.Text(f, "small")
 	f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
 	local close = S.Button(f, "Close", "ghost", CLOSE_W, function() f:Hide() end)

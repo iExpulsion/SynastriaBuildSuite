@@ -27,6 +27,11 @@
 
 ### Build Card
 
+- **New Layout:** The card is wider and shorter, so it's easier to read on Discord. Offensive, Defensive, Support and
+  Utility perks sit side by side with their icons, above talents, gear and affix priority. With only some sections
+  checked, such as Perks and Talents, class perks move beside the talent trees to fill the space.
+- **Header:** Shows the class icon, talent split and number of perks.
+- **Affix Priority:** One numbered column, with room for the longer names.
 - **Pet Aspects:** The card lists the build's Hunter pet aspects.
 - **Perk Sets:** Perks in a set are listed together under the set's name, with how many the build has.
 - **Long Option Lists:** A perk's options go on to another line instead of being cut off.
