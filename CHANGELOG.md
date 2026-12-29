@@ -22,6 +22,10 @@
 - **Perks You Can't Switch:** Perks that can't be activated or deactivated no longer have a checkbox. Hover one to
   see why.
 
+### Window
+
+- **Wider Window:** There's more room for perk names and details, talent trees and the other tabs.
+
 ## 1.8.1
 
 ### Themes

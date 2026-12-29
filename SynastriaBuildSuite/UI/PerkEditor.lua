@@ -13,7 +13,7 @@ local Perks
 
 local PAD, GAP, CONTROL_H = S.PAD, S.GAP, S.CONTROL_H
 -- the detail pane starts PAD after the list, the same gap as between the gear doll or glyph sockets and their panes
-local LIST_W, TOOLBAR_H = 352, CONTROL_H + GAP
+local LIST_W, TOOLBAR_H = 380, CONTROL_H + GAP
 local CHECK_W, RANK_W, STATUS_W, SET_INDENT = 28, 60, 98, 12
 local SEGMENTED_W = 2 * 80 - 1
 -- detail pane: the icon row, then the toggle row, then the sections

@@ -10,7 +10,7 @@ SBS.Window = Window
 local S = SBS.Style
 local C = S.colors
 
-local W, H = 900, 640
+local W, H = 970, 640
 local PAD, GAP, CONTROL_H = S.PAD, S.GAP, S.CONTROL_H
 -- the header is two control rows, the footer one, each with PAD around it
 local TITLE_H, SIDEBAR_W, TABS_H = 36, 240, 32
