@@ -175,9 +175,9 @@ order you had before, in your spec and in the build, and the changes drop back t
 **Export** shows the build as a single line, with checkboxes for the sections to include. Click **Select All**,
 then press Ctrl+C to copy.
 
-**Build Card** in the export box shows the checked sections on one card: perks side by side by
-category, with their icons, sets, options and chosen abilities, Hunter pet aspects, each class's talent trees, glyphs,
-gear, affix priority and notes. The card fits what's on it, so leaving sections out closes the gaps. Take a screenshot of it to
+**Build Card** in the export box shows the checked sections on one card: perks side by side by category, with
+their icons, sets, options and chosen abilities, Hunter pet aspects, each class's talent trees, glyphs, gear, affix
+priority and notes. The card fits what's on it, so leaving sections out closes the gaps. Take a screenshot of it to
 post on Discord or anywhere else; hover anything on the card for its tooltip. `/sbs card <name>` opens it too.
 
 **Import** takes a pasted string, shows which sections it has and lets you pick which to bring in. **Import as
