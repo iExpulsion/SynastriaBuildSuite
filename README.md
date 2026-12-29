@@ -80,6 +80,9 @@ one to collapse it, and again to open it. Perks in a set are grouped under its n
 set's bonuses. **Rank** is your character's rank (**Max** once it's fully ranked), and **Status** is how the perk compares with your character. Misc
 perks are kept in **Shared Perks**, at the top of the sidebar.
 
+The Beastmaster Hunter set's perks also show your pet's aspects: click one to turn it on or off in the build. Beasts you
+haven't tamed are dimmed, but you can still plan with them. A build with no aspects chosen leaves your pet as it is.
+
 Shared Perks keeps each Misc perk on or off for all your characters. A perk marked **Not Chosen** is left as it is.
 Saving a build adds the ones the list has no choice for yet, so a class's own perks, like a Shaman's Automatic Totems,
 join it the first time you save on that class. **Use Current Perks** replaces the list with this character's Misc

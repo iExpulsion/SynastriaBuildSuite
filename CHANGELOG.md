@@ -19,6 +19,9 @@
 - **Rank and Status Columns:** Your rank and how each perk compares with your character have their own columns, and
   fully ranked perks show a green **Max**.
 - **Rank Preview:** A perk's details show what it does at your rank, the next one and its top rank.
+- **Hunter Pet Aspects:** Builds already saved your pet's aspects; now you can see and change them. The Beastmaster
+  Hunter set's perks show every aspect as an icon, with how many the build's set bonuses allow. Click one to turn it on
+  or off in the build. **Apply Build** lists each aspect that will change.
 - **Perks You Can't Switch:** Perks that can't be activated or deactivated no longer have a checkbox. Hover one to
   see why.
 

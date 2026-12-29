@@ -99,10 +99,16 @@ local function lines(plan)
 		end
 	end
 
-	if plan.pet or plan.spec then
+	if plan.pet then
+		add("Hunter Pet Aspects", nil, true)
+		for _, c in ipairs(SBS.Perks.PetAspectChanges(plan.pet, GetHunterBM())) do
+			add(GetSpellInfo(c.spell) or "Aspect " .. c.spell, c.on and S.Hex(C.good, "Turn On") or S.Hex(C.bad, "Turn Off"))
+		end
+	end
+
+	if plan.spec then
 		add("Other", nil, true)
-		if plan.pet then add("Hunter Pet Aspects", S.Hex(C.good, "Change")) end
-		if plan.spec then add("Spec Name", S.Hex(C.good, plan.spec)) end
+		add("Spec Name", S.Hex(C.good, plan.spec))
 	end
 	return out
 end

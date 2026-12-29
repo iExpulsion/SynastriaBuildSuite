@@ -529,6 +529,63 @@ function Perks.Abilities(id, mask)
 	return list
 end
 
+-- Hunter pet aspects: build.pet is the game's mask of the chosen ones, nil when the build leaves the pet alone. A perk
+-- set's bonuses allow one, then more. Exotic beasts need the Beast Mastery talent.
+local ASPECT_COUNT, ASPECT_FIRST_SPELL = 32, 80414
+local ASPECT_EXOTIC = { [7] = true, [8] = true, [11] = true, [19] = true, [22] = true, [24] = true, [32] = true }
+local ASPECTS_TAMED_LOW, ASPECTS_TAMED_HIGH = 1303, 1304
+local ASPECT_LIMIT_BONUSES = { [1303] = true, [1305] = true }
+
+function Perks.HasPetAspects(id)
+	local perk = PerkMgrPerks[id]
+	local info = perk and (perk.options or 0) ~= 0 and GetPerkOptionsInfo and GetPerkOptionsInfo(id) or {}
+	for i = 1, MAX_OPTION do
+		if info[i] and info[i].n == "Pet Aspects" then return true end
+	end
+	return false
+end
+
+-- Every pet aspect, as { index, spell, exotic, on, untamed }, `on` when it's in `chosen`. Only a Hunter's own beasts are
+-- known, so nothing is untamed on another class.
+function Perks.PetAspects(chosen)
+	local list, hunter = {}, SBS:HasClass("HUNTER")
+	local low, high = GetCustomGameData(24, ASPECTS_TAMED_LOW) or 0, GetCustomGameData(24, ASPECTS_TAMED_HIGH) or 0
+	local tamed = bit.bor(bit.lshift(high, 16), low)
+	for i = 1, ASPECT_COUNT do
+		local mask = bit.lshift(1, i - 1)
+		list[i] = { index = i, spell = ASPECT_FIRST_SPELL + i - 1, exotic = ASPECT_EXOTIC[i] == true,
+			on = bit.band(chosen or 0, mask) ~= 0, untamed = hunter and bit.band(tamed, mask) == 0 }
+	end
+	return list
+end
+
+function Perks.TogglePetAspect(build, index)
+	local mask, chosen = bit.lshift(1, index - 1), build.pet or 0
+	build.pet = bit.band(chosen, mask) ~= 0 and chosen - mask or bit.bor(chosen, mask)
+end
+
+-- The aspects that differ between two masks, as { spell, on }, `on` when it's in `want`.
+function Perks.PetAspectChanges(want, have)
+	local list, current = {}, Perks.PetAspects(have)
+	for i, a in ipairs(Perks.PetAspects(want)) do
+		if a.on ~= current[i].on then list[#list + 1] = { spell = a.spell, on = a.on } end
+	end
+	return list
+end
+
+-- How many pet aspects the perk's set allows with the perks `has` says are in.
+function Perks.PetAspectLimit(id, has)
+	local set, limit = Perks.SetOf(id), 0
+	local count = set and Perks.SetCount(set, has) or 0
+	for _, b in ipairs(set and set.bonus or {}) do
+		if ASPECT_LIMIT_BONUSES[b.perkid] and count >= (b.count or 0) then
+			local raw = (IsPerkDouble and IsPerkDouble(b.perkid, true) and b.amounts2 or b.amounts) or {}
+			limit = math.max(limit, GetModifiedPerkValue and GetModifiedPerkValue(raw[1] or 0, b.perkid, 1) or raw[1] or 0)
+		end
+	end
+	return limit
+end
+
 local DESC_COLORS = { text = "|cffffffff", symbol = "|cff8080ff", symbol2 = "|cffffffff" }
 
 -- The perk's effect at a rank, built the way the Perk Manager builds it (GeneratePerkDescription is local there).

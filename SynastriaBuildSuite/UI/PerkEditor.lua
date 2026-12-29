@@ -321,10 +321,10 @@ local function pooled(pool, i, make)
 	return pool[i]
 end
 
-local function newAbility(parent)
+-- A spell's icon to click in the details.
+local function newIcon(parent)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(ICON, ICON)
-	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	S.Panel(b, { 0, 0, 0, 1 }, C.border)
 	b.icon = b:CreateTexture(nil, "ARTWORK")
 	b.icon:SetPoint("TOPLEFT", 1, -1)
@@ -332,6 +332,37 @@ local function newAbility(parent)
 	b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	local hover = S.Solid(b, "HIGHLIGHT", { 1, 1, 1, 0.15 })
 	hover:SetAllPoints(b.icon)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return b
+end
+
+-- One of a Hunter's pet aspects: a click turns it on or off in the build. Untamed kinds can be planned too.
+local function newAspect(parent)
+	local b = newIcon(parent)
+	b:SetScript("OnClick", function(self)
+		if self.editable then
+			Perks.TogglePetAspect(current, self.aspect.index)
+			PlaySound(self.aspect.on and "igMainMenuOptionCheckBoxOff" or "igMainMenuOptionCheckBoxOn")
+			SBS:Changed()
+		else
+			UIErrorsFrame:AddMessage("Add the perk first.", 1, 0.3, 0.3)
+		end
+	end)
+	b:SetScript("OnEnter", function(self)
+		local a = self.aspect
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetHyperlink("spell:" .. a.spell)
+		if a.exotic then GameTooltip:AddLine("This is an exotic beast and needs the Beast Mastery talent.", 1, 0.2, 1, true) end
+		if a.untamed then GameTooltip:AddLine("You haven't tamed this kind of beast yet.", 1, 0.2, 0.2, true) end
+		GameTooltip:AddLine(a.on and "Click to turn it off in this build." or "Click to turn it on in this build.", 0.6, 0.6, 0.66, true)
+		GameTooltip:Show()
+	end)
+	return b
+end
+
+local function newAbility(parent)
+	local b = newIcon(parent)
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:SetScript("OnClick", function(self, mouse)
 		local entry = entryFor(self.perk)
 		if entry then
@@ -351,7 +382,6 @@ local function newAbility(parent)
 		GameTooltip:AddLine("Left-click to choose it, right-click to clear the choice.", 0.6, 0.6, 0.66, true)
 		GameTooltip:Show()
 	end)
-	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	return b
 end
 
@@ -476,6 +506,36 @@ local function renderDetail(build, mask, look)
 			d.abilityNote:Hide()
 		end
 
+		-- a Hunter's pet aspects, which belong to the build rather than to one perk of the set
+		local aspects = Perks.HasPetAspects(id) and Perks.PetAspects(build.pet) or {}
+		if #aspects > 0 then
+			local names, limit, editable = {}, Perks.PetAspectLimit(id, inSet), false
+			for _, w in ipairs(build.perks or {}) do editable = editable or Perks.HasPetAspects(w.id) end
+			for _, a in ipairs(aspects) do
+				if a.on then names[#names + 1] = ((GetSpellInfo(a.spell) or tostring(a.spell)):gsub("^Aspect: ", "")) end
+			end
+			header(d.petHead, "Pet Aspects   " .. S.Hex(#names > limit and C.warn or C.muted, ("%d / %d"):format(#names, limit)))
+			body(d.pet, #names > 0 and table.concat(names, ", ") or S.Hex(C.muted, not editable and "Add the Perk to Choose Aspects"
+				or build.pet and "None Chosen" or "Not Chosen: Your Pet Stays as It Is"))
+			y = y - PAD + ICON_GAP
+			for i, a in ipairs(aspects) do
+				local b = pooled(d.aspects, i, function() return newAspect(child) end)
+				b.aspect, b.editable = a, editable
+				b.icon:SetTexture(spellIcon(a.spell))
+				b.icon:SetDesaturated(a.untamed)
+				b:SetBackdropBorderColor(unpack(a.on and C.accent or C.border))
+				b:SetAlpha(editable and (a.on or not a.untamed) and 1 or 0.5)
+				b:ClearAllPoints()
+				b:SetPoint("TOPLEFT", PAD + ((i - 1) % perRow) * (ICON + ICON_GAP), -(y + math.floor((i - 1) / perRow) * (ICON + ICON_GAP)))
+				b:Show()
+			end
+			y = y + math.ceil(#aspects / perRow) * (ICON + ICON_GAP) + PAD
+		else
+			d.petHead:Hide()
+			d.pet:Hide()
+		end
+		for i = #aspects + 1, #d.aspects do d.aspects[i]:Hide() end
+
 		local set = Perks.SetOf(id)
 		if set then
 			local count, total = Perks.SetCount(set, inSet)
@@ -558,7 +618,9 @@ local function summary(look)
 	local changes = #plan.activate + #plan.deactivate
 	local text
 	local options = #plan.options + #plan.spells
-	if changes + options == 0 then
+	local pet = SBS.Build.PetChange(current)
+	local aspects = pet and #Perks.PetAspectChanges(pet, GetHunterBM()) or 0
+	if changes + options + aspects == 0 then
 		text = S.Hex(C.good, current.sharedOnly and "Your Misc Perks Match Shared Perks" or "Your Perks Match This Build")
 	else
 		-- only the counts that aren't zero, so the line fits the footer
@@ -566,6 +628,7 @@ local function summary(look)
 		if #plan.activate > 0 then parts[#parts + 1] = #plan.activate .. " to Activate" end
 		if #plan.deactivate > 0 then parts[#parts + 1] = #plan.deactivate .. " to Deactivate" end
 		if options > 0 then parts[#parts + 1] = S.Count(options, "Option Change") end
+		if aspects > 0 then parts[#parts + 1] = S.Count(aspects, "Aspect Change") end
 		text = table.concat(parts, ", ")
 		if changes > 0 and not Perks.Writable() then
 			text = text .. "   " .. S.Hex(C.warn, "Visit an Innkeeper")
@@ -632,14 +695,14 @@ local function createDetail(width, height)
 	d.state:SetPoint("LEFT", d.toggle, "RIGHT", GAP, 0)
 	d.state:SetPoint("RIGHT", -PAD, 0)
 
-	for _, key in ipairs({ "effect", "next", "max", "set", "info" }) do
+	for _, key in ipairs({ "effect", "next", "max", "pet", "set", "info" }) do
 		d[key .. "Head"] = S.Text(child, "normal", C.heading)
 		d[key] = S.Text(child, "small")
 	end
 	d.abilityHead = S.Text(child, "normal", C.heading)
 	d.abilityNote = S.Text(child, "small")
 	d.optionHead = S.Text(child, "normal", C.heading)
-	d.abilities, d.options = {}, {}
+	d.abilities, d.aspects, d.options = {}, {}, {}
 	return d
 end
 

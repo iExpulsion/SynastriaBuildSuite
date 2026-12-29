@@ -121,6 +121,11 @@ function Build.Fits(build)
 	return fits
 end
 
+-- The pet aspect mask applying the build would set, or nil when nothing would change.
+function Build.PetChange(build)
+	return build.pet and isHunter() and GetHunterBM() ~= build.pet and build.pet or nil
+end
+
 function Build.Plan(build)
 	local group = SBS:ActiveGroup()
 	local spec = build.spec and build.spec:sub(1, SPEC_NAME_MAX)
@@ -131,7 +136,7 @@ function Build.Plan(build)
 		talents = SBS.Talents.Plan(build.talents),
 		gear = SBS.Gear.Status(build.gear),
 		affixes = not build.sharedOnly and SBS.Affixes.Plan(build.affixes) or nil,
-		pet =build.pet and isHunter() and GetHunterBM() ~= build.pet and build.pet or nil,
+		pet = Build.PetChange(build),
 		spec = spec and spec ~= "" and spec ~= specName(group) and spec or nil,
 	}
 end
