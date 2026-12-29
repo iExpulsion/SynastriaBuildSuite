@@ -180,6 +180,8 @@ their icons, sets, options and chosen abilities, Hunter pet aspects, each class'
 priority and notes. The card fits what's on it, so leaving sections out closes the gaps. Take a screenshot of it to
 post on Discord or anywhere else; hover anything on the card for its tooltip. `/sbs card <name>` opens it too.
 
+![A Build Card: a Death Knight build's perks in four columns, class perks, talent trees, glyphs, gear and affix priority](docs/images/build-card.png)
+
 **Import** takes a pasted string, shows which sections it has and lets you pick which to bring in. **Import as
 New** makes a new build; **Into** replaces just those sections of the selected build.
 
