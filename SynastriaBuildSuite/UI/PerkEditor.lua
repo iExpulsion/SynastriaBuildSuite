@@ -65,12 +65,10 @@ local function buildMask(build)
 end
 
 -- Misc perks are edited in the shared list, every other perk in the build.
-local function owner(id)
-	return Perks.IsShared(id) and Perks.Shared() or current
-end
-
 local function entryFor(id)
-	return Perks.Entry(owner(id), id)
+	local entry
+	if Perks.IsShared(id) then entry = Perks.SharedEntry(id) else entry = Perks.Entry(current, id) end
+	return entry
 end
 
 -- What applying the build would do to each perk, by perk ID. Empty, with `off` set, for a build linked to a spec
@@ -172,7 +170,7 @@ end
 
 
 local function categoryStatus(build, cat, mask)
-	local count = cat == Perks.SHARED_CAT and #SBS.db.shared.perks or Perks.CategoryCount(build, cat, mask)
+	local count = cat == Perks.SHARED_CAT and Perks.SharedCount() or Perks.CategoryCount(build, cat, mask)
 	local index = Perks.LimitIndex(cat)
 	local text
 	if index == 6 or index == 0 then
@@ -297,6 +295,7 @@ local function newAbility(parent)
 		local entry = entryFor(self.perk)
 		if entry then
 			entry.spell = mouse == "RightButton" and 0 or self.spell
+			Perks.Edited(entry)
 			PlaySound("igMainMenuOptionCheckBoxOn")
 			SBS:Changed()
 		else
@@ -326,8 +325,9 @@ local function newOption(parent, width)
 	row.label:SetPoint("RIGHT", -4, 0)
 	row:SetScript("OnClick", function(self)
 		local entry = entryFor(self.perk)
-		if entry and entry.known then Perks.TakeOptions(entry, true) end
+		if entry and entry.known then Perks.TakeOptions(self.perk, entry, true) end
 		if entry and Perks.SetOption(entry, self.options, self.index, not self.check.on) then
+			Perks.Edited(entry)
 			PlaySound("igMainMenuOptionCheckBoxOn")
 			SBS:Changed()
 		elseif not entry then
@@ -454,7 +454,7 @@ local function renderDetail(build, mask, look)
 			local row = pooled(d.options, i, function() return newOption(child, width) end)
 			row.perk, row.options, row.index, row.tip, row.group = id, options, o.index, o.tip, o.group
 			row.label:SetText(o.name)
-			row.check:SetChecked(entry and bit.band(Perks.EntryOptions(entry), bit.lshift(1, o.index - 1)) ~= 0)
+			row.check:SetChecked(entry and bit.band(Perks.EntryOptions(id, entry), bit.lshift(1, o.index - 1)) ~= 0)
 			row.check:SetEnabled(entry ~= nil)
 			row.label:SetTextColor(unpack(entry and C.text or C.muted))
 			row:ClearAllPoints()

@@ -48,13 +48,29 @@ end
 -- installed or may load later. Fields are only ever added, and version goes up when they are. It lives here rather
 -- than in a file of its own: the client reads the .toc only at startup, so a file added to it is skipped until a
 -- restart, and a /reload after an update would leave other addons without it.
-local API = { version = 1 }
+local API = { version = 2 }
 SBS.API = API
 
 -- True while Build Suite's window is open.
 function API.IsShown()
 	local f = SBS.Window and SBS.Window.Frame()
 	return f ~= nil and f:IsShown() ~= nil
+end
+
+-- For Synastria Companion, which has the same three. Since version 2.
+-- Joins its Shared Perks list with Build Suite's and returns the one table both then use, or nil if it's too early.
+function API.ShareMiscPerks(records)
+	return SBS.Perks.JoinShared(records)
+end
+
+-- Tells Build Suite the shared list changed.
+function API.MiscPerksChanged()
+	SBS:Changed()
+end
+
+-- The affix list and the same by ID, if Build Suite has read them already.
+function API.AffixList()
+	return SBS.Affixes.List()
 end
 
 function SBS:Print(fmt, ...)
@@ -196,7 +212,7 @@ frame:SetScript("OnEvent", function(self, _, name)
 	if name == ADDON then
 		SynastriaBuildSuiteDB = SynastriaBuildSuiteDB or {}
 		SynastriaBuildSuiteDB.builds = SynastriaBuildSuiteDB.builds or {}
-		SynastriaBuildSuiteDB.shared = SynastriaBuildSuiteDB.shared or { perks = {} }
+		SynastriaBuildSuiteDB.sharedPerks = SynastriaBuildSuiteDB.sharedPerks or {}
 		SynastriaBuildSuiteDB.links = SynastriaBuildSuiteDB.links or {}
 		SynastriaBuildSuiteDB.templates = SynastriaBuildSuiteDB.templates or {}
 		SynastriaBuildSuiteDB.chars = SynastriaBuildSuiteDB.chars or {}

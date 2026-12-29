@@ -91,8 +91,10 @@ end
 
 -- Every affix the order can hold, sorted by name: { id, name, stats, shares, key } (key is what search matches).
 -- Prefix and suffix affixes with the same index share one ID, as in the game's picker; the list is read once the
--- game's affix table has loaded.
+-- game's affix table has loaded, or taken from Synastria Companion, whose list is the same, when it has read it.
 function Affixes.Options()
+	local api = not catalog and _G.SynastriaCompanion and _G.SynastriaCompanion.API
+	if api and api.AffixList then catalog, byId = api.AffixList() end
 	if not catalog and ItemAttuneAffix and FindItemAffix then
 		local list, ids = {}, {}
 		local function add(id, name, stats, share)
@@ -119,6 +121,11 @@ function Affixes.Options()
 		catalog, byId = list, ids
 	end
 	return catalog or {}
+end
+
+-- The list and the same by ID, or nil when it hasn't been read yet.
+function Affixes.List()
+	return catalog, byId
 end
 
 -- Every affix by a score, biggest first, ties by an optional second score; affixes that score nothing follow, then

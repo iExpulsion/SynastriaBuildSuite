@@ -184,7 +184,7 @@ local function renderSidebar()
 	if matches(SBS.Build.SHARED) then
 		list:Add({
 			text = "Shared Perks", sub = "Misc perks, in every build",
-			status = S.Hex(C.muted, #SBS.db.shared.perks),
+			status = S.Hex(C.muted, SBS.Perks.SharedCount()),
 			selected = state.selected == SHARED,
 			onClick = function() Window.Select(SHARED) end,
 			tooltip = function(tt)
